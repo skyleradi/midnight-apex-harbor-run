@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight Apex — Harbor Run</title>
+<style>
+  :root {
+    --neon: #35f0ff;
+    --pink: #ff3d9a;
+    --amber: #ffb340;
+    --ink: #05070e;
+    --line: rgba(120, 220, 255, .28);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: #e9f6ff;
+    font-family: "Bahnschrift", "DIN Alternate", "Roboto Condensed", system-ui, sans-serif;
+    user-select: none; cursor: default; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 42%, transparent 45%, rgba(2,4,10,.72) 100%); }
+  #speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+    background:
+      repeating-conic-gradient(from 0deg at 50% 50%, rgba(180,240,255,.5) 0deg .18deg, transparent .18deg 3deg);
+    mask-image: radial-gradient(circle at 50% 50%, transparent 32%, #000 78%);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 32%, #000 78%);
+    transition: opacity .18s linear; }
+
+  .panel { position: fixed; pointer-events: none; }
+  .tag { font-size: 11px; letter-spacing: .22em; color: #7fa6bd; text-transform: uppercase; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- race HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+  #hud.on { opacity: 1; }
+  #lapbox { position: fixed; left: 26px; top: 22px; padding: 12px 18px 12px 16px;
+    border-left: 3px solid var(--neon);
+    background: linear-gradient(90deg, rgba(6,16,28,.82), rgba(6,16,28,0)); }
+  #lapbig { font-size: 30px; font-weight: 700; letter-spacing: .04em; line-height: 1; }
+  #lapbig small { font-size: 15px; color: #8fb6c9; font-weight: 400; }
+  #posline { margin-top: 6px; font-size: 13px; letter-spacing: .16em; color: #cfe9f5; }
+  #posline b { color: var(--amber); }
+
+  #timebox { position: fixed; left: 26px; top: 118px; font-size: 13px; letter-spacing: .1em; color: #9fc3d4; }
+  #timebox div { margin-top: 4px; }
+  #timebox b { color: #eaf7ff; font-weight: 600; }
+  #timebox .best b { color: var(--neon); }
+
+  #speedbox { position: fixed; right: 30px; bottom: 24px; text-align: right; }
+  #speed { font-size: 92px; font-weight: 800; line-height: .82; letter-spacing: -.03em;
+    text-shadow: 0 0 26px rgba(53,240,255,.45), 0 0 3px rgba(255,255,255,.5); }
+  #speed small { font-size: 20px; font-weight: 500; letter-spacing: .18em; color: #9ec9da; margin-left: 6px; }
+  #gearbar { margin-top: 8px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+  #gear { font-size: 26px; font-weight: 700; color: var(--amber); min-width: 26px; }
+  #rpm { width: 190px; height: 6px; background: rgba(255,255,255,.12); position: relative; overflow: hidden; }
+  #rpmfill { position: absolute; inset: 0 100% 0 0; background: linear-gradient(90deg, var(--neon), var(--amber) 70%, var(--pink)); transition: right .06s linear; }
+
+  #nitrobox { position: fixed; right: 30px; bottom: 196px; width: 210px; text-align: right; }
+  #nitrobar { height: 9px; background: rgba(255,255,255,.1); border: 1px solid rgba(90,200,255,.35); margin-top: 6px; }
+  #nitrofill { height: 100%; width: 100%; background: linear-gradient(90deg, #1b6bff, var(--neon)); box-shadow: 0 0 14px rgba(53,240,255,.8); transform-origin: right; }
+
+  #minimap { position: fixed; right: 26px; top: 22px; width: 178px; height: 178px;
+    border: 1px solid var(--line); background: rgba(4,10,18,.55);
+    backdrop-filter: blur(2px); }
+  #minimap canvas { width: 100%; height: 100%; display: block; }
+
+  #countdown { position: fixed; inset: 0 0 22vh 0; display: grid; place-items: center; font-size: 118px;
+    font-weight: 800; letter-spacing: .02em; color: #fff; opacity: 0;
+    text-shadow: 0 0 40px rgba(53,240,255,.9), 0 0 12px rgba(255,255,255,.8); }
+  #countdown.go { color: var(--amber); }
+  #banner { position: fixed; left: 50%; top: 15%; transform: translateX(-50%); text-align: center;
+    font-size: 15px; letter-spacing: .5em; color: #d8f3ff; opacity: 0; text-transform: uppercase;
+    text-shadow: 0 0 18px rgba(53,240,255,.9); }
+  #driftpop { position: fixed; left: 50%; top: 26%; transform: translate(-50%, 0) scale(.9); opacity: 0;
+    font-size: 34px; font-weight: 800; letter-spacing: .08em; color: var(--pink);
+    text-shadow: 0 0 24px rgba(255,61,154,.8); }
+  #driftpop small { display: block; font-size: 12px; letter-spacing: .3em; color: #ffd9ec; }
+  #toast { position: fixed; left: 26px; bottom: 26px; max-width: 340px; padding: 12px 16px;
+    border-left: 3px solid var(--amber); background: linear-gradient(90deg, rgba(20,14,4,.9), rgba(20,14,4,0));
+    opacity: 0; transition: opacity .3s; font-size: 13px; letter-spacing: .06em; }
+  #toast b { color: var(--amber); display: block; font-size: 12px; letter-spacing: .22em; margin-bottom: 3px; }
+
+  /* ---------- title ---------- */
+  #title { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 0 0 8vh 6vw; opacity: 0; transition: opacity .4s; pointer-events: none;
+    background: linear-gradient(90deg, rgba(3,6,14,.86) 0%, rgba(3,6,14,.45) 38%, transparent 62%); }
+  #title.on { opacity: 1; }
+  #logo { font-size: 92px; font-weight: 800; line-height: .86; letter-spacing: .02em;
+    text-shadow: 0 0 38px rgba(53,240,255,.55); }
+  #logo em { font-style: normal; color: var(--pink); text-shadow: 0 0 38px rgba(255,61,154,.7); }
+  #sub { margin-top: 14px; font-size: 14px; letter-spacing: .42em; color: #9fd6ea; }
+  #menu { margin-top: 34px; display: flex; gap: 26px; pointer-events: auto; }
+  .btn { border: 1px solid var(--line); padding: 12px 22px; font-size: 13px; letter-spacing: .22em;
+    background: rgba(8,20,32,.5); cursor: pointer; transition: all .15s; }
+  .btn:hover { border-color: var(--neon); box-shadow: 0 0 22px rgba(53,240,255,.35); color: #fff; }
+  .btn kbd { color: var(--neon); font-family: inherit; margin-right: 8px; }
+  #foot { margin-top: 26px; font-size: 11px; letter-spacing: .2em; color: #557a8d; }
+
+  /* ---------- garage ---------- */
+  #garage { position: fixed; inset: 0; display: none; padding: 3.2vh 3vw; box-sizing: border-box;
+    pointer-events: auto; background: linear-gradient(90deg, rgba(3,6,14,.94) 0%, rgba(3,6,14,.72) 46%, rgba(3,6,14,.10) 72%); }
+  #garage.on { display: grid; grid-template-columns: 380px 1fr 330px; gap: 26px; }
+  .col h2 { font-size: 12px; letter-spacing: .3em; color: #7fa6bd; font-weight: 500; margin: 0 0 12px; }
+  #cash { font-size: 30px; font-weight: 700; color: var(--amber); letter-spacing: .02em; }
+  #cash small { font-size: 12px; letter-spacing: .24em; color: #7fa6bd; display: block; margin-bottom: 2px; }
+  .car { border: 1px solid rgba(90,150,180,.25); padding: 12px 14px; margin-bottom: 10px; cursor: pointer;
+    background: rgba(8,18,30,.55); transition: all .15s; }
+  .car:hover { border-color: var(--neon); }
+  .car.sel { border-color: var(--neon); background: rgba(10,32,48,.8); box-shadow: 0 0 20px rgba(53,240,255,.18); }
+  .car .nm { font-size: 16px; letter-spacing: .1em; font-weight: 600; display: flex; justify-content: space-between; }
+  .car .nm i { font-style: normal; font-size: 12px; color: var(--amber); }
+  .car .ds { font-size: 11px; color: #7fa6bd; letter-spacing: .08em; margin-top: 3px; }
+  .bar { height: 4px; background: rgba(255,255,255,.1); margin-top: 7px; }
+  .bar i { display: block; height: 100%; background: var(--neon); }
+
+  #upgrades { margin-top: 18px; }
+  .up { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(90,150,180,.16); }
+  .up .lb { flex: 1; font-size: 12px; letter-spacing: .12em; }
+  .up .pips { display: flex; gap: 4px; }
+  .up .pips i { width: 16px; height: 5px; background: rgba(255,255,255,.12); }
+  .up .pips i.f { background: var(--neon); box-shadow: 0 0 8px rgba(53,240,255,.7); }
+  .up button { background: none; border: 1px solid rgba(90,200,255,.4); color: #bfeaff; padding: 5px 10px;
+    font-size: 11px; letter-spacing: .1em; cursor: pointer; font-family: inherit; }
+  .up button:disabled { opacity: .3; cursor: default; }
+
+  #missions .ms { border-left: 2px solid rgba(255,179,64,.5); padding: 8px 0 8px 10px; margin-bottom: 9px; }
+  #missions .ms.done { border-color: #3ddc84; opacity: .55; }
+  #missions .ms .t { font-size: 12.5px; letter-spacing: .06em; }
+  #missions .ms .p { font-size: 11px; color: #7fa6bd; margin-top: 2px; letter-spacing: .1em; }
+  #missions .ms .r { font-size: 11px; color: var(--amber); }
+  #hubcar { position: fixed; left: 46%; bottom: 6vh; font-size: 11px; letter-spacing: .3em; color: #6f95a8; }
+  #garagenote { position: fixed; right: 3vw; bottom: 3vh; font-size: 11px; letter-spacing: .24em; color: #6f95a8; }
+
+  /* ---------- results ---------- */
+  #results { position: fixed; inset: 0; display: none; place-items: center;
+    background: radial-gradient(ellipse at 50% 45%, rgba(4,10,18,.55), rgba(2,4,9,.92)); pointer-events: auto; }
+  #results.on { display: grid; }
+  #board { width: min(760px, 86vw); border: 1px solid var(--line); background: rgba(6,14,24,.9); padding: 26px 30px; }
+  #board h1 { margin: 0; font-size: 44px; letter-spacing: .06em; font-weight: 800; }
+  #board h1 span { color: var(--amber); }
+  #board .sub { font-size: 12px; letter-spacing: .3em; color: #7fa6bd; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; letter-spacing: .08em; }
+  th { text-align: left; font-weight: 500; font-size: 10px; letter-spacing: .24em; color: #6f95a8;
+    border-bottom: 1px solid rgba(90,150,180,.3); padding: 6px 8px; }
+  td { padding: 7px 8px; border-bottom: 1px solid rgba(90,150,180,.12); }
+  tr.you td { color: var(--neon); }
+  #board .hint { margin-top: 20px; font-size: 11px; letter-spacing: .24em; color: #6f95a8; }
+  #payout { float: right; font-size: 13px; color: var(--amber); letter-spacing: .14em; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Midnight Apex: a night harbor circuit street race. Arrow keys steer, space drifts, shift boosts."></canvas>
+<div id="vignette"></div>
+<div id="speedlines"></div>
+
+<div id="hud">
+  <div id="lapbox">
+    <div id="lapbig">LAP 1<small>/3</small></div>
+    <div id="posline">POSITION <b>6</b> / 6</div>
+  </div>
+  <div id="timebox">
+    <div>LAP <b id="laptime">0:00.00</b></div>
+    <div>RACE <b id="racetime">0:00.00</b></div>
+    <div class="best">BEST <b id="bestlap">--:--.--</b></div>
+  </div>
+  <div id="minimap"><canvas id="minimapcv" width="356" height="356"></canvas></div>
+  <div id="nitrobox">
+    <div class="tag">NITRO</div>
+    <div id="nitrobar"><div id="nitrofill"></div></div>
+  </div>
+  <div id="speedbox">
+    <div id="speed" class="num">0<small>KM/H</small></div>
+    <div id="gearbar"><div id="rpm"><div id="rpmfill"></div></div><div id="gear">1</div></div>
+  </div>
+  <div id="countdown"></div>
+  <div id="banner"></div>
+  <div id="driftpop"></div>
+  <div id="toast"></div>
+</div>
+
+<div id="title">
+  <div id="logo">MIDNIGHT<br><em>APEX</em></div>
+  <div id="sub">HARBOR RUN · NIGHT CIRCUIT</div>
+  <div id="menu">
+    <div class="btn" data-act="race"><kbd>ENTER</kbd>RACE</div>
+    <div class="btn" data-act="garage"><kbd>G</kbd>GARAGE</div>
+    <div class="btn" data-act="missions"><kbd>M</kbd>MISSIONS</div>
+  </div>
+  <div id="foot">3 LAPS · 6 CARS · ARROWS TO STEER · SPACE TO DRIFT · SHIFT FOR NITRO</div>
+</div>
+
+<div id="garage">
+  <div class="col">
+    <h2>GARAGE</h2>
+    <div id="cash">$0<small>CREDITS</small></div>
+    <div id="carlist"></div>
+    <div id="upgrades"></div>
+  </div>
+  <div></div>
+  <div class="col" id="missions"><h2>MISSIONS</h2><div id="mslist"></div></div>
+</div>
+<div id="hubcar"></div>
+<div id="garagenote"></div>
+
+<div id="results">
+  <div id="board">
+    <h1>FINISH <span id="finplace">P1</span></h1>
+    <div class="sub"><span id="finlaps">3 LAPS</span> · <span id="fintime">0:00.00</span><span id="payout">+$0</span></div>
+    <table><thead><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>BEST LAP</th><th>TOTAL</th></tr></thead>
+    <tbody id="finrows"></tbody></table>
+    <div class="hint">ENTER — RACE AGAIN · G — GARAGE · ESC — TITLE</div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
