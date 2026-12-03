@@ -366,8 +366,7 @@ function stageShot(name) {
   }
 
   if (name === 'drag' || name === 'drift') config.mode = name === 'drag' ? 'drag' : 'drift';
-  if (name === 'dusk') config.tod = 'dusk';
-  if (name === 'day') config.tod = 'day';
+  if (name === 'dusk' || name === 'day' || name === 'dawn') { config.tod = name; applyTimeOfDay(name, renderer); }
   stageHero();
 
   if (name === 'setup') {
@@ -401,18 +400,54 @@ function stageShot(name) {
   race.hud.countdown('', false);
   race.applyTree?.();
 
+  if (name === 'gate') {
+    // The start line from in front of the grid, looking back: gantry banner, checkered strip and the
+    // six cars all in one frame, so the finish line means something even in a still.
+    for (let i = 0; i < 20; i += 1) { race.update(1 / 60, keys); chase.chase(race.player, 1 / 60, 0); hud.update(1 / 60); }
+    const p = race.player;
+    const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+    camera.position.copy(p.position).addScaledVector(fwd, 15).add(new THREE.Vector3(0, 3.6, 0));
+    camera.lookAt(p.position.clone().add(new THREE.Vector3(0, 1.1, 0)));
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
+  if (name === 'pack' || name === 'finishline') {
+    // Drive with a rival brain in the seat until the frame we want: a full pack at speed on the
+    // straight (pack) or the last corner before the flag (finishline).
+    const pilot = new RivalBrain(race.player, 0);
+    const want = name === 'pack' ? 0.30 : 0.955;
+    let guard = 0;
+    while (race.player.progress < want && race.phase !== 'done' && guard < 60 * 240) { run(1, 1 / 60, pilot); guard += 1; }
+    if (name === 'pack') {
+      // A held nitro: the flames off the diffuser and a bar that is not full both read at once.
+      for (let i = 0; i < 70; i += 1) run(1, 1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: true });
+    } else {
+      for (let i = 0; i < 12; i += 1) run(1, 1 / 60, pilot);
+    }
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
   if (name === 'drag') {
-    // Green light, both cars just off the line, the tree and the two lanes all in one frame: a chase
+    // Green light, both cars off the line, the tree and the two lanes all in one frame: a chase
     // camera behind the player would crop the rival out, so the shot gets its own start-line angle.
+    // Dusk, so the strip's floodlights and the lit tree both have something to read against.
+    config.tod = 'dusk';
+    applyTimeOfDay('dusk', renderer);
     const shut = { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: false };
     race.player.launchBoost = 1.4;
-    run(26, 1 / 60, shut);
+    run(58, 1 / 60, shut);
     race.treeStage = 3;
     race.applyTree?.();
     // From the side the gantry banner is edge-on, so the christmas tree between the lanes reads
     // against the sky instead of hiding behind the QUARTER MILE board.
-    camera.position.set(13.5, 3.6, -17);
-    camera.lookAt(-1, 3.4, -3);
+    camera.position.set(14.5, 4.4, -22);
+    camera.lookAt(-0.5, 4.6, -4);
     settle();
     frozen = true;
     window.__shotReady = true;
@@ -434,16 +469,17 @@ function stageShot(name) {
     const dir = vel.length() > 3 ? vel.clone().normalize() : new THREE.Vector2(Math.sin(car.yaw), Math.cos(car.yaw));
     const fwd = new THREE.Vector3(dir.x, 0, dir.y);
     const side = new THREE.Vector3(-dir.y, 0, dir.x);
-    camera.position.copy(car.position).addScaledVector(side, 7.6).addScaledVector(fwd, -4.2).add(new THREE.Vector3(0, 2.3, 0));
+    camera.position.copy(car.position).addScaledVector(side, 6.6).addScaledVector(fwd, -5.4).add(new THREE.Vector3(0, 1.9, 0));
     camera.lookAt(car.position.clone().addScaledVector(fwd, 1.6).add(new THREE.Vector3(0, 1.0, 0)));
-    // A few puffs spread back along the slide: clustered sprites stack into one white card.
-    for (let i = 0; i < 6; i += 1) {
-      const spot = car.position.clone().addScaledVector(fwd, -1.2 - i * 1.1);
-      spot.addScaledVector(side, (i % 2 === 0 ? -1 : 1) * (0.9 + i * 0.12));
-      spot.y = 0.25;
-      effects.smoke.emit(spot, 0.8);
+    // Puffs spread back along the slide and up off the road: clustered sprites stack into one white
+    // card, so they need count and a little lift to read as a smoke plume instead of a smudge.
+    for (let i = 0; i < 16; i += 1) {
+      const spot = car.position.clone().addScaledVector(fwd, -1.0 - (i % 8) * 1.15);
+      spot.addScaledVector(side, ((i % 3) - 1) * (1.0 + (i % 5) * 0.22));
+      spot.y = 0.22 + (i % 4) * 0.18;
+      effects.smoke.emit(spot, 1.15);
     }
-    for (let i = 0; i < 5; i += 1) effects.smoke.update(0.05);
+    for (let i = 0; i < 4; i += 1) effects.smoke.update(0.05);
     settle();
     frozen = true;
     window.__shotReady = true;

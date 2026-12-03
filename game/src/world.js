@@ -15,9 +15,9 @@ export const lights = { moon: null, dock: null, hemi: null, scene: null, rendere
 export const SKIES = {
   dawn: {
     stops: ['#0d1530', '#22305c', '#6d4b78', '#c1715f', '#f2a868', '#2a2233'],
-    fog: 0x2b2740, fogDensity: 0.0015, hemi: [0xffc6a8, 0x2a2030, 0.85],
-    sun: [0xffb27a, 1.6, [-140, 40, -40]], dock: [0xff9a5c, 0.5],
-    exposure: 1.16, env: 0.55, lamps: 0.55, windows: 0.45, stars: 0.18, water: 0x14202e,
+    fog: 0x3a3450, fogDensity: 0.0013, hemi: [0xffd2b8, 0x3a3040, 1.25],
+    sun: [0xffc08c, 2.2, [-140, 40, -40]], dock: [0xff9a5c, 0.8],
+    exposure: 1.3, env: 0.75, lamps: 0.6, windows: 0.5, stars: 0.18, water: 0x1b2a3a,
   },
   day: {
     stops: ['#1f6fc4', '#4d9be0', '#8ec4ee', '#cfe6f7', '#dceef9', '#8fa8bb'],
@@ -27,15 +27,15 @@ export const SKIES = {
   },
   dusk: {
     stops: ['#0a0f24', '#2b1740', '#6e2a52', '#c4554a', '#f19a5a', '#221a2a'],
-    fog: 0x3a2434, fogDensity: 0.0013, hemi: [0xffab80, 0x1c1420, 0.9],
-    sun: [0xff9a58, 1.9, [-130, 46, -70]], dock: [0xff8a4c, 0.7],
-    exposure: 1.2, env: 0.62, lamps: 0.8, windows: 0.7, stars: 0.35, water: 0x14202e,
+    fog: 0x4a2e42, fogDensity: 0.0011, hemi: [0xffbb90, 0x33262f, 1.4],
+    sun: [0xffa864, 2.6, [-130, 46, -70]], dock: [0xff8a4c, 1.0],
+    exposure: 1.34, env: 0.85, lamps: 0.9, windows: 0.8, stars: 0.35, water: 0x1b2a3a,
   },
   night: {
     stops: ['#05060f', '#0b0e24', '#2a1140', '#5b1a48', '#1b1330', '#07080f'],
-    fog: 0x121a26, fogDensity: 0.0011, hemi: [0x8fa6ff, 0x1a1020, 0.95],
-    sun: [0xbfd4ff, 2.0, [-58, 88, -46]], dock: [0xff9a5c, 0.6],
-    exposure: 1.38, env: 0.55, lamps: 1, windows: 0.85, stars: 1, water: 0x050a14,
+    fog: 0x1a2434, fogDensity: 0.0009, hemi: [0x9db6ff, 0x3a3048, 1.85],
+    sun: [0xcfe0ff, 3.0, [-58, 88, -46]], dock: [0xff9a5c, 1.25],
+    exposure: 1.52, env: 0.95, lamps: 1.2, windows: 1.0, stars: 1, water: 0x0a1220,
   },
 };
 

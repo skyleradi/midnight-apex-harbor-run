@@ -464,7 +464,7 @@ export class Race {
     const player = this.player;
 
     if (this.mode === 'drag') {
-      this.hud.setSpeed(player.speedKmh, player.gear, player.rpm, player.nitro);
+      this.hud.setSpeed(player.speedKmh, player.gear, player.rpm, player.nitro, player.nitroOn);
       this.hud.setDrag(Math.min(DRAG.length, Math.max(0, player.position.z - DRAG.startZ)), this.raceTime, DRAG.length);
       this.hud.drawMap(this.field, player, true);
       return;
@@ -473,7 +473,7 @@ export class Race {
     if (this.mode === 'drift') {
       this.hud.setLapBig(`TIME<small>${Math.ceil(this.timeLeft)}s</small>`);
       this.hud.setClocks(this.raceTime, this.timeLeft, player.bestLap);
-      this.hud.setSpeed(player.speedKmh, player.gear, player.rpm, player.nitro);
+      this.hud.setSpeed(player.speedKmh, player.gear, player.rpm, player.nitro, player.nitroOn);
       this.hud.setScore(Math.round(this.driftScore), this.driftChain, DRIFT_TARGET);
       this.hud.drawMap(this.field, player);
       return;
@@ -481,7 +481,7 @@ export class Race {
 
     this.hud.setLap(Math.min(this.laps, Math.max(1, player.lap + 1)));
     this.hud.setClocks(this.raceTime - this.playerLapStart, this.raceTime, player.bestLap);
-    this.hud.setSpeed(player.speedKmh, player.gear, player.rpm, player.nitro);
+    this.hud.setSpeed(player.speedKmh, player.gear, player.rpm, player.nitro, player.nitroOn);
     this.hud.setScore(Math.round(this.driftScore), this.driftChain, 0);
     this.hud.drawMap(this.field, player);
   }

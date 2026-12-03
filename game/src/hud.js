@@ -26,6 +26,8 @@ export class Hud {
     this.gear = document.getElementById('gear');
     this.rpm = document.getElementById('rpmfill');
     this.nitro = document.getElementById('nitrofill');
+    this.nitroVal = document.getElementById('nitroval');
+    this.nitroBar = document.getElementById('nitrobar');
     this.count = document.getElementById('countdown');
     this.bannerEl = document.getElementById('banner');
     this.driftEl = document.getElementById('driftpop');
@@ -93,11 +95,13 @@ export class Hud {
     this.bestLap.textContent = clock(best);
   }
 
-  setSpeed(kmh, gear, rpm, nitro) {
+  setSpeed(kmh, gear, rpm, nitro, boosting = false) {
     this.speed.innerHTML = `${Math.round(kmh)}<small>KM/H</small>`;
     this.gear.textContent = gear;
     this.rpm.style.right = `${100 - Math.round(rpm * 100)}%`;
     this.nitro.style.transform = `scaleX(${Math.max(0, Math.min(1, nitro / 100))})`;
+    if (this.nitroVal) this.nitroVal.textContent = `${Math.round(Math.max(0, Math.min(100, nitro)))}%`;
+    if (this.nitroBar) this.nitroBar.classList.toggle('live', Boolean(boosting) || nitro > 92);
   }
 
   countdown(text, isGo = false) {

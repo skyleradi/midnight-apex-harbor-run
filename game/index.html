@@ -67,9 +67,17 @@
   #rpm { width: 190px; height: 6px; background: rgba(255,255,255,.12); position: relative; overflow: hidden; }
   #rpmfill { position: absolute; inset: 0 100% 0 0; background: linear-gradient(90deg, var(--neon), var(--amber) 70%, var(--pink)); transition: right .06s linear; }
 
-  #nitrobox { position: fixed; right: 30px; bottom: 196px; width: 210px; text-align: right; }
-  #nitrobar { height: 9px; background: rgba(255,255,255,.1); border: 1px solid rgba(90,200,255,.35); margin-top: 6px; }
-  #nitrofill { height: 100%; width: 100%; background: linear-gradient(90deg, #1b6bff, var(--neon)); box-shadow: 0 0 14px rgba(53,240,255,.8); transform-origin: right; }
+  #nitrobox { position: fixed; right: 30px; bottom: 198px; width: 262px; text-align: right; }
+  #nitrobox .tag { font-size: 15px; letter-spacing: .34em; color: #bfe9ff; text-shadow: 0 0 10px rgba(53,240,255,.55); }
+  #nitrobox .tag b { color: #fff; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #nitrobar { height: 18px; background: rgba(4,10,20,.72); border: 2px solid rgba(120,220,255,.75);
+    box-shadow: 0 0 18px rgba(53,240,255,.35), inset 0 0 12px rgba(0,0,0,.6); margin-top: 7px; position: relative; }
+  #nitrofill { height: 100%; width: 100%; transform-origin: right;
+    background: linear-gradient(90deg, #1b6bff 0%, #35f0ff 55%, #eaffff 100%);
+    box-shadow: 0 0 20px rgba(53,240,255,.95), inset 0 0 10px rgba(255,255,255,.55); }
+  #nitrobar::after { content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgba(0,0,0,.55) 0 2px, transparent 2px 26px); pointer-events: none; }
+  #nitrobar.live { border-color: #eaffff; box-shadow: 0 0 26px rgba(53,240,255,.95); }
 
   #minimap { position: fixed; right: 26px; top: 22px; width: 178px; height: 178px;
     border: 1px solid var(--line); background: rgba(4,10,18,.55);
@@ -211,7 +219,7 @@
   </div>
   <div id="minimap"><canvas id="minimapcv" width="356" height="356"></canvas></div>
   <div id="nitrobox">
-    <div class="tag">NITRO</div>
+    <div class="tag">NITRO <b id="nitroval">100%</b></div>
     <div id="nitrobar"><div id="nitrofill"></div></div>
   </div>
   <div id="speedbox">

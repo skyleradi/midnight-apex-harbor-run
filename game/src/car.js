@@ -290,6 +290,22 @@ export class Car {
     this.name = spec.driver ?? spec.name;
     this.style = spec.style ?? 'coupe';
     this.mesh = buildCar(spec);
+    // The player's lamps actually light the road: two spots that ride with the car, so the tarmac
+    // ahead reads at night instead of dissolving into the fog.
+    if (isPlayer) {
+      const anchor = LAMP_ANCHORS[this.style];
+      for (const side of [-1, 1]) {
+        const beam = new THREE.SpotLight(0xfff1cf, 46, 78, 0.62, 0.62, 1.1);
+        beam.position.set(side * anchor.halfW * 0.74, anchor.frontY + 0.1, anchor.frontZ + 0.05);
+        beam.target.position.set(side * anchor.halfW * 0.2, 0.05, anchor.frontZ + 26);
+        beam.castShadow = false;
+        this.mesh.add(beam);
+        this.mesh.add(beam.target);
+      }
+      const wash = new THREE.PointLight(0xffe6bf, 9, 16, 1.4);
+      wash.position.set(0, 0.7, anchor.frontZ + 2.2);
+      this.mesh.add(wash);
+    }
     this.position = new THREE.Vector3();
     this.velocity = new THREE.Vector2();
     this.yaw = 0;

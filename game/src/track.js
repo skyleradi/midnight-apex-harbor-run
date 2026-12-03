@@ -170,8 +170,8 @@ export function buildTrack() {
   const road = new THREE.Mesh(
     ribbon(-HALF, HALF, 0.02, 46),
     new THREE.MeshStandardMaterial({
-      map: ASPHALT_ART, color: 0x9aa8bb, roughness: 0.42, metalness: 0.62,
-      envMapIntensity: 0.9,
+      map: ASPHALT_ART, color: 0xc6d3e2, roughness: 0.58, metalness: 0.16,
+      envMapIntensity: 1.15,
     }),
   );
   road.receiveShadow = true;
@@ -182,14 +182,14 @@ export function buildTrack() {
     c.width = 16; c.height = 256;
     const g = c.getContext('2d');
     g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, 16, 256);
-    g.fillStyle = 'rgba(228,240,255,.55)';
-    g.fillRect(4, 0, 8, 150);
+    g.fillStyle = 'rgba(236,246,255,.92)';
+    g.fillRect(3, 0, 10, 150);
     return new THREE.CanvasTexture(c);
   })();
   laneTexture.wrapS = laneTexture.wrapT = THREE.RepeatWrapping;
   const centreLine = new THREE.Mesh(
-    ribbon(-0.14, 0.14, 0.035, 60),
-    new THREE.MeshBasicMaterial({ map: laneTexture, transparent: true, opacity: 0.5, depthWrite: false }),
+    ribbon(-0.18, 0.18, 0.035, 60),
+    new THREE.MeshBasicMaterial({ map: laneTexture, transparent: true, opacity: 0.95, depthWrite: false }),
   );
   group.add(centreLine);
 
