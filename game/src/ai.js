@@ -12,6 +12,28 @@ function cornerSpeed(kappa, nerve) {
   return Math.min(88, Math.sqrt((15 + nerve * 6) / kappa));
 }
 
+/** A drag rival: flat out down its own lane, just enough steering to hold the line. */
+export class DragBrain {
+  constructor(car, lane, skill = 1) {
+    this.car = car;
+    this.lane = lane;
+    this.skill = skill;
+  }
+
+  think() {
+    const car = this.car;
+    const drift = this.lane - car.position.x;
+    return {
+      steer: Math.max(-0.5, Math.min(0.5, drift * 0.5)),
+      throttle: 1,
+      brake: 0,
+      handbrake: false,
+      nitro: car.nitro > 55 && car.speed > 34 && car.position.z > 60,
+    };
+  }
+}
+
+/** A circuit rival: reads the racing line, brakes for the corner it can see, follows the player. */
 export class RivalBrain {
   constructor(car, index) {
     this.car = car;

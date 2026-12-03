@@ -30,7 +30,7 @@ export class TyreSmoke {
     particle.sprite.position.z += (Math.random() - 0.5) * 0.6;
     particle.sprite.position.y = 0.25 + Math.random() * 0.2;
     particle.sprite.material.color.setHex(colour);
-    particle.sprite.material.opacity = 0.30 * strength;
+    particle.sprite.material.opacity = 0.42 * strength;
     particle.life = 0.75 + Math.random() * 0.55;
     particle.age = 0;
     particle.grow = 2.2 + strength * 1.6;
@@ -55,9 +55,9 @@ export class TyreSmoke {
 export class SkidMarks {
   constructor(scene, count = 420) {
     this.marks = [];
-    const geometry = new THREE.PlaneGeometry(0.34, 0.9);
+    const geometry = new THREE.PlaneGeometry(0.42, 1.05);
     const material = new THREE.MeshBasicMaterial({
-      color: 0x05060a, transparent: true, opacity: 0.55, depthWrite: false,
+      color: 0x01020a, transparent: true, opacity: 0.8, depthWrite: false,
     });
     for (let i = 0; i < count; i += 1) {
       const mesh = new THREE.Mesh(geometry, material.clone());
@@ -76,7 +76,7 @@ export class SkidMarks {
     mark.mesh.visible = true;
     mark.mesh.position.set(x, 0.05, z);
     mark.mesh.rotation.set(-Math.PI / 2, 0, -yaw);
-    mark.mesh.material.opacity = 0.42 * strength;
+    mark.mesh.material.opacity = 0.62 * strength;
     mark.life = 9;
   }
 

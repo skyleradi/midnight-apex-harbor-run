@@ -248,15 +248,16 @@ export function buildCar(spec) {
   }
 
   // Underglow: a coloured pool under the car, a signature every night racer here shares.
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 5.2), new THREE.MeshBasicMaterial({
-    color: spec.accent, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.6), new THREE.MeshBasicMaterial({
+    map: glowTexture, color: spec.accent, transparent: true, opacity: 0.26,
+    blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = 0.06;
   group.add(glow);
 
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.0), new THREE.MeshBasicMaterial({
-    color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false,
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 5.4), new THREE.MeshBasicMaterial({
+    map: glowTexture, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false,
   }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.04;
@@ -308,6 +309,11 @@ export class Car {
     this.offRoad = 0;
     this.gear = 1;
     this.rpm = 0;
+    // Slipstream, a launch window and a bogged start: the three NFS-style multipliers on the engine.
+    this.draft = 0;
+    this.launchBoost = 0;
+    this.bog = 0;
+    this.crash = 0;
     this.setup(upgrades);
   }
 
@@ -355,7 +361,15 @@ export class Car {
     // Engine and brakes. Top speed falls away with the square, so the last km/h take real road.
     const limit = this.topSpeed * (boosting ? 1.22 : 1);
     if (throttle > 0) {
-      vLong += this.accel * throttle * Math.max(0, 1 - Math.pow(vLong / limit, 2.2)) * dt;
+      // Slipstream pulls a car along; a clean launch pushes it; a jumped start drowns it.
+      const pull = 1 + this.draft + (this.launchBoost > 0 ? 0.9 : 0);
+      const drown = this.bog > 0 ? 0.22 : 1;
+      // Clamp the ratio: a negative vLong (braking into a spin, or reversing) would make
+      // Math.pow(negative, 2.2) NaN and poison the whole car state.
+      const ratio = Math.max(0, Math.min(1, vLong / limit));
+      vLong += this.accel * throttle * pull * drown * Math.max(0, 1 - Math.pow(ratio, 2.2)) * dt;
+      if (this.launchBoost > 0) this.launchBoost = Math.max(0, this.launchBoost - dt);
+      if (this.bog > 0) this.bog = Math.max(0, this.bog - dt);
     }
     if (brake > 0) {
       if (vLong > 0.6) vLong -= 27 * brake * dt;
@@ -385,7 +399,7 @@ export class Car {
     // Lateral grip: high on clean tarmac, low on the handbrake, lower still once sliding.
     const surface = this.offRoad > 0 ? 0.55 : 1;
     let grip = this.grip * surface;
-    if (handbrake) grip = 1.5;
+    if (handbrake) grip = 0.85;
     grip *= 1 / (1 + Math.abs(vLat) * 0.075);
     vLat *= Math.exp(-grip * dt);
     vLat += yawRate * vLong * dt * 0.34;
@@ -395,7 +409,19 @@ export class Car {
     this.position.z += this.velocity.y * dt;
 
     this.slip = Math.abs(vLat);
-    this.drift = this.slip > 3.2 && Math.abs(vLong) > 9 ? Math.min(1, (this.slip - 3.2) / 9) : 0;
+    // Drift is judged on the car's actual pace and how far the tail is out, so a slide that keeps
+    // its speed through the corner keeps scoring even as the forward component drops.
+    const pace = this.speed;
+    this.drift = this.slip > 2.4 && pace > 8 ? Math.min(1, (this.slip - 2.4) / 9) : 0;
+    if (!Number.isFinite(this.velocity.x) || !Number.isFinite(this.velocity.y)
+      || !Number.isFinite(this.position.x) || !Number.isFinite(this.position.z)) {
+      // A degenerate frame must never strand the car: drop the velocity and keep the position.
+      this.velocity.set(0, 0);
+      this.position.x = Number.isFinite(this.position.x) ? this.position.x : 0;
+      this.position.z = Number.isFinite(this.position.z) ? this.position.z : 0;
+      this.slip = 0;
+      this.drift = 0;
+    }
 
     if (opponent) this.separate(opponent);
 

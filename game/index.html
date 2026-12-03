@@ -45,6 +45,19 @@
   #timebox b { color: #eaf7ff; font-weight: 600; }
   #timebox .best b { color: var(--neon); }
 
+  #modebox { position: fixed; left: 26px; top: 212px; }
+  #scoreline { display: none; }
+  #hud.drift #scoreline { display: block; }
+  #scorenum { font-size: 44px; font-weight: 800; letter-spacing: -.01em; color: var(--pink);
+    text-shadow: 0 0 24px rgba(255,61,154,.7); line-height: 1; }
+  #scoremeta { display: block; margin-top: 4px; font-size: 10.5px; letter-spacing: .22em; color: #ffd9ec; }
+  #dragline { display: none; font-size: 13px; letter-spacing: .12em; color: #9fc3d4; }
+  #hud.drag #dragline { display: block; }
+  #dragline b { color: #eaf7ff; font-variant-numeric: tabular-nums; }
+  #hud.drag #minimap, #hud.drag #timebox, #hud.drag #posline { display: none; }
+  #hud.drag #modebox { top: 92px; }
+  #hud.drag #dragdist { font-size: 26px; color: var(--amber); }
+
   #speedbox { position: fixed; right: 30px; bottom: 24px; text-align: right; }
   #speed { font-size: 92px; font-weight: 800; line-height: .82; letter-spacing: -.03em;
     text-shadow: 0 0 26px rgba(53,240,255,.45), 0 0 3px rgba(255,255,255,.5); }
@@ -94,6 +107,25 @@
   .btn:hover { border-color: var(--neon); box-shadow: 0 0 22px rgba(53,240,255,.35); color: #fff; }
   .btn kbd { color: var(--neon); font-family: inherit; margin-right: 8px; }
   #foot { margin-top: 26px; font-size: 11px; letter-spacing: .2em; color: #557a8d; }
+
+  /* ---------- setup ---------- */
+  #setup { position: fixed; inset: 0; display: none; flex-direction: column; justify-content: center;
+    padding: 0 0 0 6vw; pointer-events: auto;
+    background: linear-gradient(90deg, rgba(3,6,14,.94) 0%, rgba(3,6,14,.62) 46%, transparent 76%); }
+  #setup.on { display: flex; }
+  #setup h2 { font-size: 11px; letter-spacing: .34em; color: #7fa6bd; font-weight: 500; margin: 0 0 10px; }
+  #setup .row { display: flex; gap: 10px; flex-wrap: wrap; max-width: 800px; margin-bottom: 24px; }
+  .opt { border: 1px solid rgba(90,200,255,.3); background: rgba(8,20,32,.6); color: #cfe9f5;
+    padding: 11px 16px; font-family: inherit; font-size: 13px; letter-spacing: .14em; cursor: pointer;
+    text-align: left; min-width: 128px; transition: all .15s; }
+  .opt small { display: block; margin-top: 5px; font-size: 9.5px; letter-spacing: .14em; color: #6f95a8; }
+  .opt:hover { border-color: var(--neon); }
+  .opt.sel { border-color: var(--neon); background: rgba(10,40,56,.9); color: #fff;
+    box-shadow: 0 0 22px rgba(53,240,255,.3); }
+  .opt.sel small { color: #9fd6ea; }
+  #setup .row.time .opt { min-width: 88px; text-align: center; }
+  #setupfoot { display: flex; gap: 16px; margin-top: 6px; }
+  #setupcar { margin-top: 20px; font-size: 11px; letter-spacing: .24em; color: #6f95a8; }
 
   /* ---------- garage ---------- */
   #garage { position: fixed; inset: 0; display: none; padding: 3.2vh 3vw; box-sizing: border-box;
@@ -145,6 +177,14 @@
   tr.you td { color: var(--neon); }
   #board .hint { margin-top: 20px; font-size: 11px; letter-spacing: .24em; color: #6f95a8; }
   #payout { float: right; font-size: 13px; color: var(--amber); letter-spacing: .14em; }
+  #driftsum { display: none; margin-top: 18px; }
+  #board.drift #driftsum { display: block; }
+  #board.drift table, #board.drift .hint { display: none; }
+  #driftsum .big { font-size: 88px; font-weight: 800; letter-spacing: -.02em; line-height: 1;
+    color: var(--pink); text-shadow: 0 0 34px rgba(255,61,154,.65); }
+  #driftsum .lbl { font-size: 11px; letter-spacing: .3em; color: #ffd9ec; margin-top: 6px; }
+  #driftsum .row { display: flex; gap: 34px; margin-top: 22px; font-size: 12px; letter-spacing: .16em; color: #9fc3d4; }
+  #driftsum .row b { display: block; font-size: 22px; color: #eaf7ff; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -158,9 +198,16 @@
     <div id="posline">POSITION <b>6</b> / 6</div>
   </div>
   <div id="timebox">
-    <div>LAP <b id="laptime">0:00.00</b></div>
-    <div>RACE <b id="racetime">0:00.00</b></div>
+    <div><span id="tlab1">LAP</span> <b id="laptime">0:00.00</b></div>
+    <div><span id="tlab2">RACE</span> <b id="racetime">0:00.00</b></div>
     <div class="best">BEST <b id="bestlap">--:--.--</b></div>
+  </div>
+  <div id="modebox">
+    <div id="scoreline"><b id="scorenum">0</b><small id="scoremeta">DRIFT · TARGET 14,000</small></div>
+    <div id="dragline">
+      <div>DIST <b id="dragdist">0</b> / <b id="dragmax">402</b> M</div>
+      <div>ET <b id="draget">0:00.00</b></div>
+    </div>
   </div>
   <div id="minimap"><canvas id="minimapcv" width="356" height="356"></canvas></div>
   <div id="nitrobox">
@@ -183,9 +230,32 @@
   <div id="menu">
     <div class="btn" data-act="race"><kbd>ENTER</kbd>RACE</div>
     <div class="btn" data-act="garage"><kbd>G</kbd>GARAGE</div>
-    <div class="btn" data-act="missions"><kbd>M</kbd>MISSIONS</div>
+    <div class="btn" data-act="race"><kbd>1-5</kbd>MODES</div>
   </div>
-  <div id="foot">3 LAPS · 6 CARS · ARROWS TO STEER · SPACE TO DRIFT · SHIFT FOR NITRO</div>
+  <div id="foot">5 MODES · 4 TIMES OF DAY · 6 CARS · ARROWS · SPACE DRIFTS · SHIFT NITRO</div>
+</div>
+
+<div id="setup">
+  <h2>MODE</h2>
+  <div class="row" id="moderow">
+    <button class="opt sel" data-mode="circuit">CIRCUIT<small>3 laps · 6 cars</small></button>
+    <button class="opt" data-mode="sprint">SPRINT<small>1 lap dash</small></button>
+    <button class="opt" data-mode="timeattack">TIME ATTACK<small>2 laps · solo</small></button>
+    <button class="opt" data-mode="drift">DRIFT<small>90 s · score attack</small></button>
+    <button class="opt" data-mode="drag">DRAG<small>402 m · tree start</small></button>
+  </div>
+  <h2>TIME OF DAY</h2>
+  <div class="row time" id="timerow">
+    <button class="opt" data-time="dawn">DAWN</button>
+    <button class="opt" data-time="day">DAY</button>
+    <button class="opt" data-time="dusk">DUSK</button>
+    <button class="opt sel" data-time="night">NIGHT</button>
+  </div>
+  <div id="setupfoot">
+    <div class="btn" data-act="start"><kbd>ENTER</kbd>START</div>
+    <div class="btn" data-act="back"><kbd>ESC</kbd>BACK</div>
+  </div>
+  <div id="setupcar">KESTREL GT · 0 CREDITS EARNED</div>
 </div>
 
 <div id="garage">
@@ -205,8 +275,17 @@
   <div id="board">
     <h1>FINISH <span id="finplace">P1</span></h1>
     <div class="sub"><span id="finlaps">3 LAPS</span> · <span id="fintime">0:00.00</span><span id="payout">+$0</span></div>
-    <table><thead><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>BEST LAP</th><th>TOTAL</th></tr></thead>
+    <table><thead id="finthead"><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>BEST LAP</th><th>TOTAL</th></tr></thead>
     <tbody id="finrows"></tbody></table>
+    <div id="driftsum">
+      <div class="big"><span id="driftscore">0</span></div>
+      <div class="lbl" id="driftlabel">DRIFT SCORE</div>
+      <div class="row">
+        <div>BEST COMBO<b id="driftcombo">×1</b></div>
+        <div>TOP SPEED<b id="drifttop">0 KM/H</b></div>
+        <div>TARGET<b id="drifttarget">14,000</b></div>
+      </div>
+    </div>
     <div class="hint">ENTER — RACE AGAIN · G — GARAGE · ESC — TITLE</div>
   </div>
 </div>

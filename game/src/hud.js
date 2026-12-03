@@ -33,14 +33,55 @@ export class Hud {
     this.canvas = document.getElementById('minimapcv');
     this.ctx = this.canvas.getContext('2d');
     this.path = minimapPath();
+    this.scoreNum = document.getElementById('scorenum');
+    this.scoreMeta = document.getElementById('scoremeta');
+    this.dragDist = document.getElementById('dragdist');
+    this.dragMax = document.getElementById('dragmax');
+    this.dragEt = document.getElementById('draget');
     this.driftTimer = 0;
     this.toastTimer = 0;
     this.bannerTimer = 0;
     this.countTimer = 0;
     this.lastDrift = 0;
+    this.mode = 'circuit';
   }
 
   show(on) { this.root.classList.toggle('on', on); }
+
+  /** Set the screen up for one mode: which panels exist and what the clocks are called. */
+  configure(mode, laps, target) {
+    this.mode = mode;
+    this.laps = laps;
+    this.target = target ?? 0;
+    this.root.classList.toggle('drift', mode === 'drift');
+    this.root.classList.toggle('drag', mode === 'drag');
+    this.root.classList.toggle('solo', mode === 'timeattack' || mode === 'drift');
+    document.getElementById('tlab1').textContent = mode === 'drift' ? 'RUN' : (mode === 'drag' ? 'DIST' : 'LAP');
+    document.getElementById('tlab2').textContent = mode === 'drift' ? 'LEFT' : 'RACE';
+    if (mode === 'drag') {
+      this.setLapBig('QUARTER<small>MILE</small>');
+      this.posLine.innerHTML = '402 METRES';
+    } else if (mode === 'drift') {
+      this.setLapBig(`TIME<small>${Math.ceil(90)}s</small>`);
+      this.posLine.innerHTML = `TARGET <b>${this.target.toLocaleString('en-US')}</b>`;
+    }
+  }
+
+  setLapBig(html) { this.lapBig.innerHTML = html; }
+
+  setScore(score, chain, target) {
+    if (this.mode !== 'drift' && this.mode !== 'circuit' && this.mode !== 'sprint') return;
+    this.scoreNum.textContent = score.toLocaleString('en-US');
+    this.scoreMeta.textContent = target > 0
+      ? `DRIFT · TARGET ${target.toLocaleString('en-US')} · ×${chain}`
+      : `DRIFT · ×${chain}`;
+  }
+
+  setDrag(distance, et, total) {
+    this.dragDist.textContent = String(Math.round(distance));
+    this.dragMax.textContent = String(total);
+    this.dragEt.textContent = clock(et);
+  }
 
   setLap(lap) { this.lapBig.innerHTML = `LAP ${Math.min(lap, this.laps)}<small>/${this.laps}</small>`; }
 
@@ -106,7 +147,8 @@ export class Hud {
   }
 
   /** The circuit, flat, with a dot for every car and the player larger and warm. */
-  drawMap(cars, player) {
+  drawMap(cars, player, hidden = false) {
+    if (hidden || this.canvas.offsetParent === null) return;
     const ctx = this.ctx;
     const size = this.canvas.width;
     const margin = 26;

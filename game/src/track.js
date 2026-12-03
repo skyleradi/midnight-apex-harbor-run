@@ -318,9 +318,11 @@ export function buildTrack() {
     arm.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
     const head = new THREE.Mesh(lampHeadGeometry, headMaterial);
     head.position.copy(foot).addScaledVector(sample.left, -side * ROAD_WIDTH * 0.55).setY(8.3);
+    head.userData.lampHead = true;
     const pool = new THREE.Mesh(poolGeometry, poolMaterial);
     pool.rotation.x = -Math.PI / 2;
     pool.position.copy(foot).addScaledVector(sample.left, -side * ROAD_WIDTH * 0.5).setY(0.06);
+    pool.userData.glow = 0.22;
     lamps.add(mast, arm, head, pool);
     if (i % 180 === 0) {
       const light = new THREE.PointLight(0xffc98a, 55, 70, 2);

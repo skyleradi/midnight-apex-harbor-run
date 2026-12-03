@@ -1,17 +1,17 @@
-// Midnight Apex: the boot, the screens and the loop. Sets up the renderer and the night, keeps the
-// fleet of cars, switches between title, garage, race and results, reads the keyboard and mouse, and
-// can stage a race forward for the screenshots (?shot=). The race, cars, track and sound each live in
-// their own file.
+// Midnight Apex: the boot, the screens and the loop. Sets up the renderer and the harbour, keeps the
+// fleet of cars, runs the setup screen (mode + time of day), switches between title, garage, race and
+// results, reads the keyboard and mouse, and can stage a race forward for the screenshots (?shot=).
 import * as THREE from '../vendor/three.module.min.js';
 import { buildTrack, headingAt, pointOnLine } from './track.js';
-import { buildWorld, followLights } from './world.js';
+import { applyTimeOfDay, buildWorld, collectLamps, followLights, TIMES } from './world.js';
+import { buildDragStrip, DRAG } from './dragstrip.js';
 import { Car } from './car.js';
 import { RivalBrain } from './ai.js';
 import { ChaseCamera } from './camera.js';
 import { SkidMarks, SpeedStreaks, TyreSmoke } from './fx.js';
 import { Hud, clock } from './hud.js';
 import { EngineAudio } from './audio.js';
-import { LAPS, Race } from './race.js';
+import { MODES, Race } from './race.js';
 import {
   CARS, MISSIONS, RIVALS, carById, freshSave, loadSave, nextPrice, prizeFor, renderGarage,
   settleRace, storeSave, upgradeLevel,
@@ -31,8 +31,15 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 2400);
 const chase = new ChaseCamera(camera);
 
-buildWorld(scene, renderer);
-scene.add(buildTrack());
+const world = buildWorld(scene, renderer);
+const trackGroup = buildTrack();
+scene.add(trackGroup);
+const dragGroup = buildDragStrip();
+dragGroup.visible = false;
+scene.add(dragGroup);
+collectLamps(trackGroup);
+collectLamps(dragGroup);
+applyTimeOfDay('night', renderer);
 
 const effects = {
   smoke: new TyreSmoke(scene),
@@ -41,13 +48,14 @@ const effects = {
   audio: new EngineAudio(),
 };
 
+const ORDER = Object.keys(MODES);
 const save = loadSave();
-const hud = new Hud(LAPS);
+const hud = new Hud(MODES.circuit.laps);
+const config = { mode: 'circuit', tod: 'night' };
 let fleet = null;
 let race = null;
 let state = 'title';
 let shotName = null;
-let shotClock = 0;
 let frozen = false;
 let last = performance.now();
 const keys = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
@@ -69,16 +77,34 @@ function buildFleet() {
   return fleet;
 }
 
-/** Every screen's default: the player's car under the gantry, rivals parked out of sight. */
+/** Show either the harbour circuit or the drag strip, and park every car that is not in the race. */
+function setWorldForMode(mode) {
+  const drag = mode === 'drag';
+  trackGroup.visible = !drag;
+  dragGroup.visible = drag;
+  if (world.city?.userData?.yard) world.city.userData.yard.visible = !drag;
+}
+
+/** Every screen's default: the player's car idling where the next race will start. */
 function stageHero() {
   hud.show(false);
   document.getElementById('title').classList.toggle('on', state === 'title');
+  document.getElementById('setup').classList.toggle('on', state === 'setup');
   document.getElementById('garage').classList.toggle('on', state === 'garage');
   document.getElementById('results').classList.remove('on');
   const player = fleet.player;
-  player.placeAt(pointOnLine(0.0, 0), headingAt(0));
+  setWorldForMode(config.mode);
+  if (config.mode === 'drag') {
+    player.placeAt(new THREE.Vector3(-DRAG.lane, 0, DRAG.gridZ), 0);
+    const rival = fleet.rivals[0];
+    rival.placeAt(new THREE.Vector3(DRAG.lane, 0, DRAG.gridZ - 0.6), 0);
+    rival.mesh.visible = true;
+    for (let i = 1; i < fleet.rivals.length; i += 1) fleet.rivals[i].mesh.visible = false;
+  } else {
+    player.placeAt(pointOnLine(0.0, 0), headingAt(0));
+    for (const rival of fleet.rivals) rival.mesh.visible = false;
+  }
   player.syncMesh(0);
-  for (const rival of fleet.rivals) rival.mesh.visible = false;
   player.mesh.visible = true;
   chase.orbit = 0.9;
 }
@@ -86,15 +112,19 @@ function stageHero() {
 function startRace() {
   if (!fleet) buildFleet();
   state = 'race';
-  document.getElementById('title').classList.remove('on');
-  document.getElementById('garage').classList.remove('on');
-  document.getElementById('results').classList.remove('on');
-  for (const car of fleet.cars) car.mesh.visible = true;
-  race = new Race(scene, save, effects, hud, fleet);
+  for (const id of ['title', 'setup', 'garage', 'results']) document.getElementById(id).classList.remove('on');
+  setWorldForMode(config.mode);
+  race = new Race(scene, save, effects, hud, fleet, { ...config, tree: dragGroup });
   hud.show(true);
   hud.setPosition(fleet.player.place ?? 6, fleet.cars.length);
   effects.audio.start();
   frozen = false;
+}
+
+function toSetup() {
+  state = 'setup';
+  stageHero();
+  syncSetup();
 }
 
 function toGarage() {
@@ -133,17 +163,62 @@ function toTitle() {
   stageHero();
 }
 
+/** Paint the setup screen's selection from `config`. */
+function syncSetup() {
+  document.querySelectorAll('#moderow .opt').forEach((button) => {
+    button.classList.toggle('sel', button.dataset.mode === config.mode);
+  });
+  document.querySelectorAll('#timerow .opt').forEach((button) => {
+    button.classList.toggle('sel', button.dataset.time === config.tod);
+  });
+  const car = carById(save.car);
+  const mode = MODES[config.mode];
+  document.getElementById('setupcar').textContent =
+    `${car.name.toUpperCase()} · ${mode.lapsLabel.toUpperCase()} · ${config.tod.toUpperCase()}`;
+  document.querySelectorAll('#moderow .opt').forEach((button) => {
+    const info = MODES[button.dataset.mode];
+    button.querySelector('small').textContent = info.blurb;
+  });
+}
+
+function selectMode(mode) {
+  config.mode = mode;
+  stageHero();
+  syncSetup();
+}
+
+function selectTime(tod) {
+  config.tod = tod;
+  applyTimeOfDay(tod, renderer);
+  stageHero();
+  syncSetup();
+}
+
 /** Fill the results board from a finished race, pay the credits and close the mission sheet. */
 function showResults() {
   const result = race.results();
   const completed = settleRace(save, result);
-  document.getElementById('finplace').textContent = `P${result.place}`;
-  document.getElementById('finlaps').textContent = `${LAPS} LAPS`;
+  const board = document.getElementById('board');
+  board.classList.toggle('drift', result.mode === 'drift');
+  document.getElementById('finthead').innerHTML =
+    `<tr>${(result.headers ?? ['POS', 'DRIVER', 'CAR', 'BEST LAP', 'TOTAL']).map((h) => `<th>${h}</th>`).join('')}</tr>`;
+  document.getElementById('finplace').textContent = result.mode === 'drift'
+    ? (result.targetMet ? 'TARGET BEATEN' : 'RUN OVER')
+    : `P${result.place}`;
+  document.getElementById('finlaps').textContent = result.subtitle;
   document.getElementById('fintime').textContent = clock(result.time);
   document.getElementById('payout').textContent = `+$${result.prize.toLocaleString('en-US')}`;
   document.getElementById('finrows').innerHTML = result.rows.map((row) => `<tr class="${row.isPlayer ? 'you' : ''}">
     <td>${row.place}</td><td>${row.name}</td><td>${row.car}</td>
-    <td>${row.bestLap ? clock(row.bestLap) : '—'}</td><td>${row.total ? clock(row.total) : '—'}</td></tr>`).join('');
+    <td>${row.bestLapText ?? (row.bestLap ? clock(row.bestLap) : '—')}</td>
+    <td>${row.totalText ?? (row.total ? clock(row.total) : '—')}</td></tr>`).join('');
+  if (result.mode === 'drift') {
+    document.getElementById('driftscore').textContent = result.score.toLocaleString('en-US');
+    document.getElementById('driftcombo').textContent = `×${result.bestChain.toFixed(1)}`;
+    document.getElementById('drifttop').textContent = `${Math.round(result.topSpeed)} KM/H`;
+    document.getElementById('driftlabel').textContent = result.targetMet ? 'TARGET BEATEN' : 'DRIFT SCORE';
+    document.getElementById('drifttarget').textContent = result.target.toLocaleString('en-US');
+  }
   document.getElementById('results').classList.add('on');
   hud.show(false);
   if (completed.length > 0) {
@@ -167,8 +242,23 @@ const KEYMAP = {
 window.addEventListener('keydown', (event) => {
   if (KEYMAP[event.code]) { keys[KEYMAP[event.code]] = true; event.preventDefault(); }
   effects.audio.start();
+  if (state === 'setup') {
+    if (event.code === 'ArrowLeft') selectMode(ORDER[(ORDER.indexOf(config.mode) + ORDER.length - 1) % ORDER.length]);
+    if (event.code === 'ArrowRight') selectMode(ORDER[(ORDER.indexOf(config.mode) + 1) % ORDER.length]);
+    if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
+      selectTime(TIMES[(TIMES.indexOf(config.tod) + 1) % TIMES.length]);
+    }
+    if (event.code === 'Enter') startRace();
+    if (event.code === 'Escape') toTitle();
+    if (event.code.startsWith('Digit')) {
+      const index = Number(event.code.slice(5)) - 1;
+      if (ORDER[index]) selectMode(ORDER[index]);
+    }
+    return;
+  }
   if (event.code === 'Enter') {
-    if (state === 'title' || state === 'garage' || state === 'results') startRace();
+    if (state === 'title') toSetup();
+    else if (state === 'garage' || state === 'results') startRace();
   }
   if (event.code === 'KeyG' && state !== 'race') toGarage();
   if (event.code === 'KeyM' && state === 'title') toGarage();
@@ -182,9 +272,17 @@ window.addEventListener('keyup', (event) => {
 
 document.querySelectorAll('.btn').forEach((button) => {
   button.addEventListener('click', () => {
-    if (button.dataset.act === 'race') startRace();
+    if (button.dataset.act === 'race') { if (state === 'title') toSetup(); else startRace(); }
+    else if (button.dataset.act === 'start') startRace();
+    else if (button.dataset.act === 'back') toTitle();
     else toGarage();
   });
+});
+document.querySelectorAll('#moderow .opt').forEach((button) => {
+  button.addEventListener('click', () => selectMode(button.dataset.mode));
+});
+document.querySelectorAll('#timerow .opt').forEach((button) => {
+  button.addEventListener('click', () => selectTime(button.dataset.time));
 });
 
 let lastDrift = 0;
@@ -231,7 +329,6 @@ function frame(now) {
 function stageShot(name) {
   shotName = name;
   state = 'title';
-  stageHero();
   effects.audio.muted = true;
   const settle = () => { for (let i = 0; i < 40; i += 1) hud.update(0.1); };
   const run = (steps, dt = 1 / 60, pilot = null) => {
@@ -268,6 +365,22 @@ function stageShot(name) {
     return;
   }
 
+  if (name === 'drag' || name === 'drift') config.mode = name === 'drag' ? 'drag' : 'drift';
+  if (name === 'dusk') config.tod = 'dusk';
+  if (name === 'day') config.tod = 'day';
+  stageHero();
+
+  if (name === 'setup') {
+    state = 'setup';
+    stageHero();
+    syncSetup();
+    chase.orbit = 0.35;
+    for (let i = 0; i < 90; i += 1) chase.frame(fleet.player, 1 / 60, 10.2, 2.9);
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
   startRace();
   followLights(race.player.position);
   if (name === 'grid') {
@@ -283,9 +396,61 @@ function stageShot(name) {
     return;
   }
 
-  const pilot = new RivalBrain(race.player, 0);
   race.countdown = 0;
   race.phase = 'running';
+  race.hud.countdown('', false);
+  race.applyTree?.();
+
+  if (name === 'drag') {
+    // Green light, both cars just off the line, the tree and the two lanes all in one frame: a chase
+    // camera behind the player would crop the rival out, so the shot gets its own start-line angle.
+    const shut = { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: false };
+    race.player.launchBoost = 1.4;
+    run(26, 1 / 60, shut);
+    race.treeStage = 3;
+    race.applyTree?.();
+    // From the side the gantry banner is edge-on, so the christmas tree between the lanes reads
+    // against the sky instead of hiding behind the QUARTER MILE board.
+    camera.position.set(13.5, 3.6, -17);
+    camera.lookAt(-1, 3.4, -3);
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
+  if (name === 'drift') {
+    // Put the car mid-road on the long right-hander, already at speed, then let the tail step out.
+    // Starting from a standstill let the slide run into the barrier before it could build.
+    const line = 0.545;
+    race.player.placeAt(pointOnLine(line, 0), headingAt(line));
+    race.player.velocity.set(Math.sin(race.player.yaw) * 32, Math.cos(race.player.yaw) * 32);
+    run(34, 1 / 60, { throttle: 1, brake: 0, steer: 0.6, handbrake: true, nitro: false });
+    run(12, 1 / 60, { throttle: 1, brake: 0, steer: -0.28, handbrake: true, nitro: false });
+    // A chase camera hides the angle it is following: frame the slide from the outside of the corner,
+    // along the velocity vector rather than the nose, so the tail-out attitude reads at a glance.
+    const car = race.player;
+    const vel = new THREE.Vector2(car.velocity.x, car.velocity.y);
+    const dir = vel.length() > 3 ? vel.clone().normalize() : new THREE.Vector2(Math.sin(car.yaw), Math.cos(car.yaw));
+    const fwd = new THREE.Vector3(dir.x, 0, dir.y);
+    const side = new THREE.Vector3(-dir.y, 0, dir.x);
+    camera.position.copy(car.position).addScaledVector(side, 7.6).addScaledVector(fwd, -4.2).add(new THREE.Vector3(0, 2.3, 0));
+    camera.lookAt(car.position.clone().addScaledVector(fwd, 1.6).add(new THREE.Vector3(0, 1.0, 0)));
+    // A few puffs spread back along the slide: clustered sprites stack into one white card.
+    for (let i = 0; i < 6; i += 1) {
+      const spot = car.position.clone().addScaledVector(fwd, -1.2 - i * 1.1);
+      spot.addScaledVector(side, (i % 2 === 0 ? -1 : 1) * (0.9 + i * 0.12));
+      spot.y = 0.25;
+      effects.smoke.emit(spot, 0.8);
+    }
+    for (let i = 0; i < 5; i += 1) effects.smoke.update(0.05);
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
+  const pilot = new RivalBrain(race.player, 0);
   if (name === 'finish') {
     for (let i = 0; i < 60 * 240 && race.phase !== 'done'; i += 1) run(1, 1 / 60, pilot);
     for (let i = 0; i < 30; i += 1) run(1, 1 / 60, pilot);
@@ -305,14 +470,10 @@ function stageShot(name) {
   window.__shotReady = true;
 }
 
-window.__apex = { scene, camera, save, get race() { return race; }, startRace, toGarage, step };
+window.__apex = { scene, camera, save, config, get race() { return race; }, startRace, toGarage, step, selectMode, selectTime };
 
 const requested = new URLSearchParams(window.location.search).get('shot');
-if (requested) {
-  buildFleet();
-  stageShot(requested);
-} else {
-  buildFleet();
-  toTitle();
-}
+buildFleet();
+if (requested) stageShot(requested);
+else toTitle();
 requestAnimationFrame(frame);

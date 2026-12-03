@@ -1,7 +1,8 @@
 # Midnight Apex
 
-A night-harbour street racer: three laps of a lit dock circuit against five rivals, with drift
-handling, a garage of three cars, four upgrade paths and a set of missions that pay for them.
+A night-harbour street racer: a lit dock circuit against five rivals, five ways to race it, four
+times of day, drift scoring, a four-lane drag strip with a christmas tree, a garage of three cars
+and four upgrade paths that pay for themselves through missions.
 
 [![make.fun · best-racing-game-20261202-2000](https://make.fun/badge/best-racing-game-20261202-2000.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 [![rank](https://make.fun/badge/best-racing-game-20261202-2000/skyleradi/midnight-apex-harbor-run/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
@@ -27,14 +28,31 @@ node serve.ts
 Controls: **arrow keys / WASD** to steer and throttle, **space** for the handbrake (hold it into a
 corner and the tail steps out), **shift** for nitro, **enter** to start or restart.
 
+## Five modes, one harbour
+
+| Mode | What it is |
+| --- | --- |
+| **Harbor Run** | 3 laps, 6 cars, live position, slipstream and a podium payout |
+| **Harbor Sprint** | 1 lap dash, the same pack, no second chance |
+| **Time Attack** | 2 laps alone against the clock and your own best lap |
+| **Drift Trial** | 90 seconds of score attack: slide, chain the multiplier, beat 14,000 |
+| **Quarter Mile** | 402 m, two lanes, a christmas tree start, reaction time and top-speed trap |
+
+Four times of day — dawn, noon, dusk and night — repaint the sky, the fog, the moon and every dock
+lamp, so the same circuit reads completely differently at each hour.
+
 ## What is in it
 
 - A closed harbour circuit built from a Catmull-Rom loop: tarmac, kerbs, barriers, a start gantry
   and dock lamps whose pools of light are painted onto the road.
 - Three cars modelled from a lofted silhouette in code — Kestrel GT, Ronin 88, Mako RS — each with
   its own mass, grip and top speed, plus four upgrade paths (engine, tyres, nitro, weight) that
-  change how it drives.
-- Five rivals that read the racing line ahead, brake for corners and pick a side to pass on.
+  change how it drives. Two more rivals join the field as traffic.
+- Five rivals that read the racing line ahead, brake for corners, pick a side to pass on and get a
+  slipstream tow down the straight.
+- A drift model where the handbrake breaks the rear loose: slip angle scores points, the chain
+  grows while the slide is held, and the tyres refill the nitro bottle.
+- A drag strip with its own christmas tree, launch window, reaction time and 402 m trap.
 - Three laps, live position, lap and best-lap timing, a results table and prize money that funds
   the next round of upgrades.
 - Missions, tyre smoke, skid marks, speed streaks and a small WebAudio engine note.
