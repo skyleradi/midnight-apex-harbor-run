@@ -33,6 +33,7 @@ export const RIVALS = [
 
 export const UPGRADES = [
   { id: 'engine', name: 'ENGINE', note: 'top speed', prices: [500, 950, 1500, 2300] },
+  { id: 'body', name: 'BODY KIT', note: 'aero · grip', prices: [600, 1150, 1800, 2700] },
   { id: 'tyres', name: 'TYRES', note: 'grip', prices: [450, 850, 1350, 2100] },
   { id: 'nitro', name: 'NITRO', note: 'bottle', prices: [400, 800, 1300, 2000] },
   { id: 'weight', name: 'WEIGHT', note: 'acceleration', prices: [550, 1000, 1600, 2400] },
@@ -174,6 +175,14 @@ export function renderGarage(save, handlers) {
       <div class="r">${state.done ? 'COMPLETE' : `$${mission.reward}`} · ${shown}</div></div>`;
   }).join('');
 
-  document.getElementById('hubcar').textContent = `${car.name} · ${car.driver}`;
+  // The build plate under the car: the kit and the tune in words, so the garage reads as a garage
+  // at a glance and not just as a car in the rain.
+  const lv = (id) => upgradeLevel(save, car.id, id);
+  const kit = lv('body');
+  const kitName = kit === 0 ? 'STOCK' : kit >= 4 ? 'WIDEBODY · WORKS' : `WIDEBODY LV${kit}`;
+  const hub = document.getElementById('hubcar');
+  hub.innerHTML = `${car.name} — <b>${kitName}</b>`;
+  document.getElementById('hubsub').textContent =
+    `ENGINE ${lv('engine')}/4 · AERO ${kit}/4 · TYRES ${lv('tyres')}/4 · NITRO ${lv('nitro')}/4 · WEIGHT ${lv('weight')}/4`;
   document.getElementById('garagenote').textContent = 'ENTER — RACE · ESC — TITLE';
 }

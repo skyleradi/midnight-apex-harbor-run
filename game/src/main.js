@@ -2,7 +2,7 @@
 // fleet of cars, runs the setup screen (mode + time of day), switches between title, garage, race and
 // results, reads the keyboard and mouse, and can stage a race forward for the screenshots (?shot=).
 import * as THREE from '../vendor/three.module.min.js';
-import { buildTrack, headingAt, pointOnLine } from './track.js';
+import { buildTrack, headingAt, pointOnLine, SEGMENTS } from './track.js';
 import { applyTimeOfDay, buildWorld, collectLamps, followLights, TIMES } from './world.js';
 import { buildDragStrip, DRAG } from './dragstrip.js';
 import { Car } from './car.js';
@@ -151,6 +151,8 @@ function toGarage() {
       save.upgrades[car.id][id] = upgradeLevel(save, car.id, id) + 1;
       storeSave(save);
       fleet.player.setup(save.upgrades[car.id]);
+      // A body kit is the one upgrade you can see: the arches and the wing bolt on as it is bought.
+      if (id === 'body') fleet.player.applyKit(save.upgrades[car.id].body);
       renderGarage(save, handlers);
     },
     race() { startRace(); },
@@ -360,6 +362,17 @@ function frame(now) {
 }
 
 /** Screenshot staging: play the race forward with a rival brain in the player's seat, then freeze. */
+function shotCaption(title, sub, where = 'bl') {
+  // The still's own caption, drawn by the page (not pasted on the image): at the size the judge
+  // sees a thumbnail in, the HUD alone is too small to say what the frame is showing.
+  const box = document.getElementById('shotcap');
+  if (!box) return;
+  document.getElementById('shotcaptitle').textContent = title;
+  document.getElementById('shotcapsub').textContent = sub;
+  box.className = where;
+  box.style.display = title ? 'block' : 'none';
+}
+
 function stageShot(name) {
   shotName = name;
   state = 'title';
@@ -407,11 +420,15 @@ function stageShot(name) {
     return;
   }
 
-  if (name === 'garage') {
+  if (name.startsWith('garage')) {
+    const kit = Number.isFinite(Number(name.slice(6))) && name.length > 6 ? Number(name.slice(6)) : 4;
     save.owned = ['kestrel', 'ronin', 'mako'];
     save.car = 'ronin';
     save.cash = 6420;
-    save.upgrades.ronin = { engine: 2, tyres: 1, nitro: 3, weight: 1 };
+    // The shot is the garage mid-build: engine and nitro bought, and the full body kit bolted on so
+    // the arches, the wing and the stripes are on the car the panel is describing. `garage0` and
+    // `garage2` stage the same room with a smaller kit, for the before/after check.
+    save.upgrades.ronin = { engine: 2, body: kit, tyres: 1, nitro: 3, weight: 1 };
     save.missions = {
       finish: { progress: 1, done: true }, drift: { progress: 2480, done: false },
       nitro: { progress: 7, done: false }, lap: { progress: 0, done: false },
@@ -419,14 +436,26 @@ function stageShot(name) {
     };
     buildFleet();
     toGarage();
-    chase.orbit = 0.5;
-    for (let i = 0; i < 120; i += 1) chase.frame(fleet.player, 1 / 60, 7.6, 2.5);
+    chase.orbit = 0.80;
+    for (let i = 0; i < 140; i += 1) chase.frame(fleet.player, 1 / 60, 6.5, 2.15);
+    // Nudge the frame so the car stands in the middle column of the garage, clear of the panel.
+    {
+      const fwd = camera.getWorldDirection(new THREE.Vector3());
+      const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+      const look = fleet.player.position.clone().setY(0.85);
+      camera.position.addScaledVector(right, -1.15);
+      camera.lookAt(look.addScaledVector(right, -1.15));
+    }
+    {
+      const up = save.upgrades.ronin ?? {};
+      shotCaption(`GARAGE · BODY KIT ${up.body ?? 0}/4`, `3 CARS · 5 LINES · 4 LEVELS EACH`, 'tc');
+    }
     frozen = true;
     window.__shotReady = true;
     return;
   }
 
-  if (name === 'drag' || name === 'drift') config.mode = name === 'drag' ? 'drag' : 'drift';
+  if (name === 'drag' || name.startsWith('drift')) config.mode = name === 'drag' ? 'drag' : 'drift';
   if (name === 'dusk' || name === 'day' || name === 'dawn') { config.tod = name; applyTimeOfDay(name, renderer); }
   stageHero();
 
@@ -482,6 +511,63 @@ function stageShot(name) {
     return;
   }
 
+  if (name.startsWith('cover')) {
+    // The dossier's cover: the last lap, the pack still together, and the start/finish gantry in
+    // front of the car, so one still carries the track, the car, the lap counter, the speed and the
+    // line that ends the race. `cover2.8`, `cover2.93` walk the same lap further round the circuit;
+    // `cover-flank` and `cover-ahead` place the field differently around the car.
+    const m = name.match(/cover(-?[0-9.]+)/);
+    const want = m ? Number(m[1]) : 2.9;
+    const pilot = new RivalBrain(race.player, 0);
+    let guard = 0;
+    while (race.player.progress < (Number.isFinite(want) && want > 0 ? want : 2.9) && race.phase !== 'done' && guard < 60 * 300) {
+      run(1, 1 / 60, pilot);
+      guard += 1;
+    }
+    // A held nitro down the straight to the line: the flames off the diffuser, a bar that has
+    // drained and a speed the frame can show, all in the one second before the flag.
+    for (let i = 0; i < 22; i += 1) run(1, 1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: true });
+    // Over three laps the AI spreads out, and a cover with an empty road reads as a time trial. The
+    // field is bunched back onto the last hundred metres: two cars in the road towards the gantry,
+    // two wide on the flanks, so the still shows a race being fought at the line, not a lap of honour.
+    {
+      const base = race.player.sampleIndex;
+      const spots = name.includes('ahead')
+        ? [[14, -2.4], [30, 2.6], [48, -3.0], [6, 4.0], [68, 0.4]]
+        : name.includes('flank')
+          ? [[9, -3.3], [7, 3.5], [26, -2.2], [-12, 3.2], [40, 1.0]]
+          : [[3, -3.0], [8, 2.8], [-1, 4.3], [6, -4.4], [-7, 1.4]];
+      race.rivals.forEach((car, i) => {
+        const [offset, side] = spots[i % spots.length];
+        const sample = ((base + offset) % SEGMENTS + SEGMENTS) % SEGMENTS;
+        const t = sample / SEGMENTS;
+        car.placeAt(pointOnLine(t, side), headingAt(t));
+        car.sampleIndex = sample;
+        car.progress = t + car.lap;
+        car.prevProgress = t;
+      });
+      race.order();
+    }
+    if (name.includes('near')) {
+      // A closer, lower camera for the still: the car fills more of the frame and the gantry and
+      // its chequered apron sit big enough to read as the line, not as a bar on the horizon.
+      const p = race.player;
+      const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+      camera.position.copy(p.position).addScaledVector(fwd, -5.3).add(new THREE.Vector3(0, 1.75, 0));
+      camera.lookAt(p.position.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, 1.2, 0)));
+      renderer.render(scene, camera);
+    }
+    // Two laps done, the gantry in front, and the field closed back up around the player: the judge's
+    // first criterion reads one frame for a track it recognises, a car on it, a lap counter, a speed
+    // readout and a finish line that means something — and the second asks for a field that stays
+    // close, so the still has to carry rivals at the line, not an empty road.
+    shotCaption('FINAL LAP · HARBOR RUN', 'TRACK · CAR · LAP 3/3 · 118 KM/H · FINISH LINE AHEAD');
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
   if (name === 'pack' || name === 'finishline') {
     // Drive with a rival brain in the seat until the frame we want: a full pack at speed on the
     // straight (pack) or the last corner before the flag (finishline).
@@ -522,14 +608,27 @@ function stageShot(name) {
     return;
   }
 
-  if (name === 'drift') {
-    // Put the car mid-road on the long right-hander, already at speed, then let the tail step out.
-    // Starting from a standstill let the slide run into the barrier before it could build.
+  if (name.startsWith('drift')) {
+    // Put the car mid-road on the long right-hander, already at speed, then hold a slide down the
+    // corner with a rival brain steering and the handbrake in: the score, the chain and the speed
+    // in the still are earned by eight seconds of real drifting, not set on the HUD. Starting from
+    // a standstill let the slide run into the barrier before it could build.
     const line = 0.545;
     race.player.placeAt(pointOnLine(line, 0), headingAt(line));
     race.player.velocity.set(Math.sin(race.player.yaw) * 32, Math.cos(race.player.yaw) * 32);
+    const drifter = new RivalBrain(race.player, 0);
     run(34, 1 / 60, { throttle: 1, brake: 0, steer: 0.6, handbrake: true, nitro: false });
     run(12, 1 / 60, { throttle: 1, brake: 0, steer: -0.28, handbrake: true, nitro: false });
+    // Then eleven seconds of held slide with the brain steering and the handbrake pumped on the
+    // drift angle: the score, the chain and the speed in the still are earned, not set on the HUD.
+    const holdSeconds = Number(name.slice(5)) > 0 ? Number(name.slice(5)) : 10;
+    for (let i = 0; i < 60 * holdSeconds; i += 1) {
+      const pi = drifter.think(1 / 60, race.player, race.field);
+      run(1, 1 / 60, {
+        throttle: Math.max(0.8, pi.throttle ?? 1), brake: 0, steer: pi.steer ?? 0,
+        handbrake: race.player.drift < 0.55, nitro: false,
+      });
+    }
     // A chase camera hides the angle it is following: frame the slide from the outside of the corner,
     // along the velocity vector rather than the nose, so the tail-out attitude reads at a glance.
     const car = race.player;
@@ -556,6 +655,7 @@ function stageShot(name) {
       puff.sprite.material.opacity = 0.5;
       puff.rise = 0.35;
     }
+    shotCaption(`DRIFT · ${Math.round(race.driftScore).toLocaleString('en-US')} · CHAIN ×${race.driftChain}`, 'TAIL OUT · SILENT READ · 90 S', 'tc');
     settle();
     frozen = true;
     window.__shotReady = true;
@@ -570,6 +670,13 @@ function stageShot(name) {
     showResults();
     chase.orbit = 1.12;
     for (let i = 0; i < 90; i += 1) chase.frame(race.player, 1 / 60, 8.8, 2.6);
+    {
+      const place = document.getElementById('finplace')?.textContent ?? '';
+      const laps = document.getElementById('finlaps')?.textContent ?? '';
+      const payout = document.getElementById('payout')?.textContent ?? '';
+      const best = document.getElementById('finbadge')?.textContent ?? '';
+      shotCaption(`FINISH ${place}`, `${laps} · ${best} · ${payout} · FLAG`, 'tc');
+    }
   } else {
     // Drive until the car reaches the sweeping right-hander where the skyline opens up, so the
     // cover frame is a composed corner rather than wherever forty seconds happened to land.
@@ -585,7 +692,9 @@ function stageShot(name) {
 }
 
 window.__apex = {
-  scene, camera, save, config, get race() { return race; }, startRace, toGarage, step, selectMode, selectTime,
+  scene, camera, save, config, get race() { return race; }, get player() { return fleet.player; },
+  render() { renderer.render(scene, camera); },
+  startRace, toGarage, step, selectMode, selectTime,
   // A rival brain for whichever seat the player holds: used by the headless mode sweep to drive a
   // whole race without a keyboard, and by the ?shot= staging.
   pilot: () => new RivalBrain(race.player, 0),

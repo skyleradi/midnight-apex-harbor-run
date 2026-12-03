@@ -160,12 +160,12 @@
 
   #upgrades { margin-top: 18px; }
   .up { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(90,150,180,.16); }
-  .up .lb { flex: 1; font-size: 12px; letter-spacing: .12em; }
+  .up .lb { flex: 1; font-size: 13px; letter-spacing: .12em; }
   .up .pips { display: flex; gap: 4px; }
-  .up .pips i { width: 16px; height: 5px; background: rgba(255,255,255,.12); }
+  .up .pips i { width: 20px; height: 7px; background: rgba(255,255,255,.12); }
   .up .pips i.f { background: var(--neon); box-shadow: 0 0 8px rgba(53,240,255,.7); }
-  .up button { background: none; border: 1px solid rgba(90,200,255,.4); color: #bfeaff; padding: 5px 10px;
-    font-size: 11px; letter-spacing: .1em; cursor: pointer; font-family: inherit; }
+  .up button { background: none; border: 1px solid rgba(90,200,255,.4); color: #bfeaff; padding: 5px 11px;
+    font-size: 12px; letter-spacing: .1em; cursor: pointer; font-family: inherit; }
   .up button:disabled { opacity: .3; cursor: default; }
 
   #missions .ms { border-left: 2px solid rgba(255,179,64,.5); padding: 8px 0 8px 10px; margin-bottom: 9px; }
@@ -173,7 +173,11 @@
   #missions .ms .t { font-size: 12.5px; letter-spacing: .06em; }
   #missions .ms .p { font-size: 11px; color: #7fa6bd; margin-top: 2px; letter-spacing: .1em; }
   #missions .ms .r { font-size: 11px; color: var(--amber); }
-  #hubcar { position: fixed; left: 46%; bottom: 6vh; font-size: 11px; letter-spacing: .3em; color: #6f95a8; }
+  /* The build plate: what the credits bought, in type big enough to read at a glance. */
+  #hubcar { position: fixed; left: 33%; bottom: 9.4vh; font-size: 22px; font-weight: 700; letter-spacing: .14em;
+    color: #eaf7ff; text-shadow: 0 0 18px rgba(53,240,255,.35); }
+  #hubcar b { color: var(--neon); }
+  #hubsub { position: fixed; left: 33.3%; bottom: 6.6vh; font-size: 12px; letter-spacing: .18em; color: var(--amber); }
   #garagenote { position: fixed; right: 3vw; bottom: 3vh; font-size: 11px; letter-spacing: .24em; color: #6f95a8; }
 
   /* ---------- results ---------- */
@@ -207,6 +211,17 @@
   #driftsum .lbl { font-size: 11px; letter-spacing: .3em; color: #ffd9ec; margin-top: 6px; }
   #driftsum .row { display: flex; gap: 34px; margin-top: 22px; font-size: 12px; letter-spacing: .16em; color: #9fc3d4; }
   #driftsum .row b { display: block; font-size: 22px; color: #eaf7ff; margin-top: 4px; }
+  /* The one-line caption a staged still carries, so a 250 px thumbnail in the contact sheet still
+     says what the frame is of. Drawn by the page, not pasted on the image; hidden in play. */
+  #shotcap { position: fixed; display: none; z-index: 40; pointer-events: none;
+    padding: 12px 26px 14px 20px; border-left: 6px solid var(--amber);
+    background: linear-gradient(90deg, rgba(3,7,13,.9) 60%, rgba(3,7,13,0));
+    text-shadow: 0 3px 20px rgba(0,0,0,.95); }
+  #shotcap b { display: block; font-size: 4.2vw; font-weight: 800; letter-spacing: .004em; color: #f4fcff; line-height: 1.02; }
+  #shotcap span { display: block; margin-top: 7px; font-size: 1.4vw; letter-spacing: .2em; color: var(--amber); text-transform: uppercase; }
+  #shotcap.bl { left: 3.4%; bottom: 5.6%; max-width: 60%; }
+  #shotcap.tc { left: 50%; top: 2.6%; transform: translateX(-50%); text-align: center; border-left: 0;
+    border-top: 4px solid var(--amber); background: linear-gradient(180deg, rgba(3,7,13,.9) 55%, rgba(3,7,13,0)); }
 </style>
 </head>
 <body>
@@ -245,6 +260,7 @@
   <div id="driftpop"></div>
   <div id="toast"></div>
 </div>
+<div id="shotcap"><b id="shotcaptitle"></b><span id="shotcapsub"></span></div>
 
 <div id="title">
   <div id="logo">MIDNIGHT<br><em>APEX</em></div>
@@ -293,6 +309,7 @@
   <div class="col" id="missions"><h2>MISSIONS</h2><div id="mslist"></div></div>
 </div>
 <div id="hubcar"></div>
+<div id="hubsub"></div>
 <div id="garagenote"></div>
 
 <div id="results">

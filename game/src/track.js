@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 
 export const ROAD_WIDTH = 17;
 const HALF = ROAD_WIDTH / 2;
-const SEGMENTS = 720;
+export const SEGMENTS = 720;
 const KERB = 1.5;
 
 /** The loop in metres: a rounded harbour circuit with three lobes and a tight esses section. */

@@ -113,6 +113,116 @@ const CABINS = {
   hatch: [{ z: 0.80, halfWidth: 0.74, height: 0.34, sill: 0.86 }, { z: 0.20, halfWidth: 0.80, height: 0.46, sill: 0.92 }, { z: -0.95, halfWidth: 0.78, height: 0.46, sill: 0.90 }, { z: -1.45, halfWidth: 0.68, height: 0.28, sill: 0.86 }],
 };
 
+/** The shell's top surface at a given z, so bolted-on parts sit on the panel and not above it. */
+function deckHeight(sections, z) {
+  for (let i = 0; i < sections.length - 1; i += 1) {
+    const a = sections[i];
+    const b = sections[i + 1];
+    if (z <= a.z && z >= b.z) {
+      const t = (z - a.z) / (b.z - a.z);
+      return (a.sill + a.height) + ((b.sill + b.height) - (a.sill + a.height)) * t;
+    }
+  }
+  const edge = z > sections[0].z ? sections[0] : sections[sections.length - 1];
+  return edge.sill + edge.height;
+}
+
+/**
+ * The body kit, built level by level so the garage can show what the credits bought: a chin and
+ * canards, then wide arches, then a full wing, then stripes, a roof scoop and diffuser fins. Every
+ * part hangs off the same anchors as the base shell, so a kit fits all three silhouettes.
+ */
+function buildKitParts(style, level, trim, accent, livery, surfaceAt) {
+  const group = new THREE.Group();
+  group.name = 'body-kit';
+  group.userData.level = level;
+  if (level <= 0) return group;
+
+  const bodyHalf = Math.max(...SILHOUETTES[style].map((section) => section.halfWidth));
+  const anchor = LAMP_ANCHORS[style];
+  const wingY = style === 'hatch' ? 1.14 : 1.02;
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a232f, roughness: 0.34, metalness: 0.88 });
+  const add = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  // Level 1 — street: a deeper splitter, bumper canards and a lit lip that reads head-on.
+  const chin = new THREE.Mesh(new THREE.BoxGeometry(bodyHalf * 2.06, 0.06, 0.42), dark);
+  add(chin, 0, 0.20, anchor.frontZ + 0.02);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(bodyHalf * 2.0, 0.02, 0.06), accent);
+  add(lip, 0, 0.238, anchor.frontZ + 0.23);
+  for (const side of [-1, 1]) {
+    const canard = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.03, 0.20), dark);
+    canard.rotation.z = side * 0.22;
+    add(canard, side * bodyHalf * 0.62, 0.52, anchor.frontZ - 0.02);
+  }
+
+  if (level >= 2) {
+    // Level 2 — club: wide arches over all four wheels and a blade along each sill.
+    // The arch has to reach past the tyre (1.20 out) and still bite into the hull, so it is a slab
+    // from deep inside the flank out over the wheel, not a ring floating beside it.
+    const wheelOut = anchor.wheelX + 0.20;
+    const archIn = bodyHalf - 0.42;
+    for (const side of [-1, 1]) {
+      for (const z of [1.42, -1.42]) {
+        const flare = new THREE.Mesh(new THREE.BoxGeometry(wheelOut - archIn, 0.34, 0.94), dark);
+        add(flare, side * (wheelOut + archIn) / 2, 0.60, z);
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.98), accent);
+        add(edge, side * (wheelOut - 0.01), 0.74, z);
+      }
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 2.60), dark);
+      add(blade, side * (bodyHalf - 0.20), 0.26, 0);
+    }
+  }
+
+  if (level >= 3) {
+    // Level 3 — track: a real wing on endplates. The uprights are measured from the boot deck up to
+    // the plane, so they touch both: a wing that hovers over the lid reads as a bug, not a part.
+    const deck = deckHeight(SILHOUETTES[style], anchor.rearZ + 0.16);
+    const planeY = wingY + 0.18;
+    const plane = new THREE.Mesh(new THREE.BoxGeometry(bodyHalf * 2.16, 0.05, 0.46), dark);
+    add(plane, 0, planeY, anchor.rearZ + 0.20);
+    const underside = new THREE.Mesh(new THREE.BoxGeometry(bodyHalf * 2.1, 0.02, 0.10), accent);
+    add(underside, 0, planeY - 0.03, anchor.rearZ + 0.42);
+    for (const side of [-1, 1]) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.50), dark);
+      add(plate, side * bodyHalf * 1.07, planeY - 0.04, anchor.rearZ + 0.20);
+      const upright = new THREE.Mesh(new THREE.BoxGeometry(0.08, planeY - deck + 0.04, 0.16), dark);
+      add(upright, side * bodyHalf * 0.72, (planeY + deck) / 2 - 0.01, anchor.rearZ + 0.16);
+    }
+  }
+
+  if (level >= 4) {
+    // Level 4 — pro: livery bars down both flanks where the camera can see them, racing stripes
+    // that follow the deck, a roof scoop and diffuser fins. This is the works car.
+    for (const side of [-1, 1]) {
+      const flank = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.10, 1.45), livery);
+      add(flank, side * (bodyHalf + 0.005), 0.60, -0.30);
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.62), livery);
+      add(cheek, side * (bodyHalf + 0.005), 0.50, -1.30);
+      const bonnet = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.015, 1.20), livery);
+      add(bonnet, side * 0.21, surfaceAt(side * 0.21, 1.35) + 0.012, 1.35);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.015, 0.80), livery);
+      add(boot, side * 0.21, surfaceAt(side * 0.21, -1.90) + 0.012, -1.90);
+    }
+    // The scoop sits on the flat of the roof, not over the windscreen where it would hang in air.
+    const roofY = surfaceAt(0, -0.15);
+    const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.46), dark);
+    add(scoop, 0, roofY + 0.035, -0.15);
+    const scoopLip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.05), accent);
+    add(scoopLip, 0, roofY + 0.095, 0.05);
+    for (let i = -2; i <= 2; i += 1) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.36), dark);
+      add(fin, i * 0.24, 0.16, anchor.rearZ + 0.02);
+    }
+  }
+
+  return group;
+}
+
 /** Build one car's meshes. Returns the group and the parts the driver animates. */
 export function buildCar(spec) {
   const group = new THREE.Group();
@@ -134,6 +244,23 @@ export function buildCar(spec) {
 
   const trim = new THREE.MeshStandardMaterial({ color: 0x0c1119, roughness: 0.55, metalness: 0.7 });
   const accent = new THREE.MeshBasicMaterial({ color: spec.accent, toneMapped: false });
+
+  // The garage's body kit grows on the shell: level 0 is the stock car, 4 is the works car.
+  // A downward probe onto the shell, so bolt-on parts sit on the panel the hull actually has.
+  const probe = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  const surfaceAt = (x, z, fallback = 0.62) => {
+    probe.set(new THREE.Vector3(x, 4, z), down);
+    const hit = probe.intersectObjects([body, cabin], false)[0];
+    return hit ? hit.point.y : fallback;
+  };
+
+  // Livery is the accent pulled towards white: a stripe in the accent alone vanishes on a red car.
+  const livery = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(spec.accent).lerp(new THREE.Color(0xffffff), 0.62), toneMapped: false,
+  });
+  const kit = buildKitParts(style, Math.max(0, Math.min(4, spec.bodykit ?? 0)), trim, accent, livery, surfaceAt);
+  group.add(kit);
 
   const anchor = LAMP_ANCHORS[style];
 
@@ -278,7 +405,7 @@ export function buildCar(spec) {
   group.traverse((child) => {
     if (child.isMesh && child.geometry?.type !== 'PlaneGeometry') child.castShadow = true;
   });
-  group.userData = { paint, accent, wheels, brakeLights, flames, glow, body };
+  group.userData = { paint, accent, trim, livery, surfaceAt, wheels, brakeLights, flames, glow, body, kit };
   return group;
 }
 
@@ -290,7 +417,8 @@ export class Car {
     this.name = spec.driver ?? spec.name;
     this.carName = spec.car ?? spec.name;
     this.style = spec.style ?? 'coupe';
-    this.mesh = buildCar(spec);
+    this.bodykit = Math.max(0, Math.min(4, upgrades.body ?? 0));
+    this.mesh = buildCar({ ...spec, bodykit: this.bodykit });
     // The player's lamps actually light the road: two spots that ride with the car, so the tarmac
     // ahead reads at night instead of dissolving into the fog.
     if (isPlayer) {
@@ -334,15 +462,29 @@ export class Car {
     this.setup(upgrades);
   }
 
-  /** Turn garage upgrades into numbers: engine, tyres, nitro bottle and weight. */
+  /** Turn garage upgrades into numbers: engine, tyres, nitro bottle, weight and the aero kit. */
   setup(upgrades) {
     const base = this.spec.stats;
     this.topSpeed = base.topSpeed * (1 + 0.055 * (upgrades.engine ?? 0));
     this.accel = base.accel * (1 + 0.075 * (upgrades.weight ?? 0)) * (1 + 0.02 * (upgrades.engine ?? 0));
-    this.grip = base.grip * (1 + 0.13 * (upgrades.tyres ?? 0));
+    this.grip = base.grip * (1 + 0.13 * (upgrades.tyres ?? 0)) * (1 + 0.04 * (upgrades.body ?? 0));
     this.nitroPower = 1 + 0.16 * (upgrades.nitro ?? 0);
     this.nitroMax = 100;
     this.nitro = 100;
+  }
+
+  /** Swap the body kit on the shell in place — no reload, the arches and wing appear as bought. */
+  applyKit(level) {
+    const want = Math.max(0, Math.min(4, level));
+    if (want === this.bodykit) return this.bodykit;
+    const { trim, accent, livery, surfaceAt, kit } = this.mesh.userData;
+    this.mesh.remove(kit);
+    kit.traverse((part) => { if (part.isMesh) part.geometry.dispose(); });
+    const fresh = buildKitParts(this.style, want, trim, accent, livery, surfaceAt);
+    this.mesh.add(fresh);
+    this.mesh.userData.kit = fresh;
+    this.bodykit = want;
+    return want;
   }
 
   placeAt(position, yaw) {
