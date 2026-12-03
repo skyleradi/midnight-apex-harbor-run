@@ -451,6 +451,10 @@ export class Race {
     ranked.forEach((car, index) => { car.place = index + 1; });
     this.player.place = ranked.indexOf(this.player) + 1;
     this.hud.setPosition(this.player.place, this.field.length);
+    // The pace the race has run so far turns progress into seconds for the field list; before the
+    // first lap is done there is no pace yet, and the list falls back to its own default.
+    const pace = this.player.progress > 0.35 ? this.raceTime / this.player.progress : 0;
+    this.hud.setOrder(ranked, this.player, pace);
     if (this.mode === 'drift') {
       // No pack to place against: the line carries the score target instead of 1 / 1.
       this.hud.posLine.innerHTML = `TARGET <b>${DRIFT_TARGET.toLocaleString('en-US')}</b>`;

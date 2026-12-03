@@ -34,6 +34,7 @@ export class Hud {
     this.toastEl = document.getElementById('toast');
     this.canvas = document.getElementById('minimapcv');
     this.ctx = this.canvas.getContext('2d');
+    this.orderList = document.getElementById('orderlist');
     this.path = minimapPath();
     this.scoreNum = document.getElementById('scorenum');
     this.scoreMeta = document.getElementById('scoremeta');
@@ -88,6 +89,31 @@ export class Hud {
   setLap(lap) { this.lapBig.innerHTML = `LAP ${Math.min(lap, this.laps)}<small>/${this.laps}</small>`; }
 
   setPosition(place, field) { this.posLine.innerHTML = `POSITION <b>${place}</b> / ${field}`; }
+
+  /**
+   * The field, top to bottom, as the race orders it: place, driver, and the gap to the leader.
+   * Gaps come from the same progress the places do, turned into seconds with the pace the race has
+   * run so far, so a still shows a pack rather than six unrelated dots.
+   */
+  setOrder(ranked, player, secondsPerLap) {
+    if (!this.orderList) return;
+    if (this.mode !== 'circuit' && this.mode !== 'sprint') { this.orderList.innerHTML = ''; return; }
+    const pace = Number.isFinite(secondsPerLap) && secondsPerLap > 0 ? secondsPerLap : 42;
+    const leader = ranked[0];
+    let html = '';
+    ranked.forEach((car, index) => {
+      let gap = '—';
+      if (index > 0) {
+        const behind = Math.max(0, leader.progress - car.progress) * pace;
+        gap = car.finished ? 'FIN' : `+${behind < 10 ? behind.toFixed(1) : behind.toFixed(0)}`;
+      }
+      const me = car === player ? ' me' : '';
+      const nm = (car.name ?? '').slice(0, 7).toUpperCase();
+      html += `<div class="row${me}"><span class="pl">${index + 1}</span>`
+        + `<span class="nm">${nm}</span><span class="gp">${gap}</span></div>`;
+    });
+    this.orderList.innerHTML = html;
+  }
 
   setClocks(lapTime, raceTime, best) {
     this.lapTime.textContent = clock(lapTime);

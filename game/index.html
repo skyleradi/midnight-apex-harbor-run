@@ -84,6 +84,21 @@
     backdrop-filter: blur(2px); }
   #minimap canvas { width: 100%; height: 100%; display: block; }
 
+  /* The field, in order, under the map: who is ahead, who is on your bumper, and by how much.
+     A still without it reads as a time trial; six rows read as a race. */
+  #orderbox { position: fixed; right: 26px; top: 212px; width: 178px; font-size: 10.5px;
+    letter-spacing: .06em; color: #9fc3d4; }
+  #orderbox .otag { font-size: 9px; letter-spacing: .3em; color: #6f93a6; text-align: right; margin-bottom: 4px; }
+  #orderbox .row { display: flex; align-items: baseline; gap: 5px; padding: 2px 6px 2px 7px;
+    border-left: 2px solid transparent; }
+  #orderbox .row .pl { color: #6f93a6; min-width: 9px; }
+  #orderbox .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #orderbox .row .gp { color: #cfe9f5; font-variant-numeric: tabular-nums; }
+  #orderbox .row.me { border-left-color: var(--amber); color: #fff;
+    background: linear-gradient(90deg, rgba(255,179,64,.2), rgba(255,179,64,0)); }
+  #orderbox .row.me .gp, #orderbox .row.me .pl { color: var(--amber); }
+  #hud.solo #orderbox, #hud.drag #orderbox { display: none; }
+
   #countdown { position: fixed; inset: 0 0 22vh 0; display: grid; place-items: center; font-size: 118px;
     font-weight: 800; letter-spacing: .02em; color: #fff; opacity: 0;
     text-shadow: 0 0 40px rgba(53,240,255,.9), 0 0 12px rgba(255,255,255,.8); }
@@ -247,6 +262,7 @@
     </div>
   </div>
   <div id="minimap"><canvas id="minimapcv" width="356" height="356"></canvas></div>
+  <div id="orderbox"><div class="otag">FIELD</div><div id="orderlist"></div></div>
   <div id="nitrobox">
     <div class="tag">NITRO <b id="nitroval">100%</b></div>
     <div id="nitrobar"><div id="nitrofill"></div></div>

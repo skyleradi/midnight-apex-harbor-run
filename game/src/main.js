@@ -492,6 +492,48 @@ function stageShot(name) {
     return;
   }
 
+  if (name === 'launch') {
+    // The green light and the half second after it: every car away off the line, wheelspin smoke
+    // standing at the rear tyres, the gauge already past zero and the gantry still in the frame.
+    race.countdown = 0.02;
+    race.update(1 / 60, keys);
+    const gas = { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: false };
+    for (let i = 0; i < 44; i += 1) run(1, 1 / 60, gas);
+    for (const car of [race.player, ...race.rivals.slice(0, 4)]) {
+      const back = new THREE.Vector3(-Math.sin(car.yaw), 0, -Math.cos(car.yaw));
+      const side = new THREE.Vector3(-back.z, 0, back.x);
+      for (let pass = 0; pass < 2; pass += 1) {
+        for (let i = 0; i < 18; i += 1) {
+          const spot = car.position.clone().addScaledVector(back, 0.9 + (i % 5) * 0.45)
+            .addScaledVector(side, ((i % 3) - 1) * 0.62);
+          spot.y = 0.22 + (i % 4) * 0.16;
+          effects.smoke.emit(spot, 2.2);
+        }
+      }
+    }
+    for (let i = 0; i < 5; i += 1) effects.smoke.update(0.03);
+    for (const puff of effects.smoke.pool) {
+      if (!puff.sprite.visible) continue;
+      puff.sprite.scale.set(4.2, 4.2, 1);
+      puff.sprite.material.opacity = 0.55;
+      puff.rise = 0.34;
+    }
+    // The green light has faded by now; hold it in frame over the launch, the way the moment reads.
+    hud.countdown('GO', true);
+    hud.update(0.02);
+    hud.update(0.02);
+    {
+      const fwdP = new THREE.Vector3(Math.sin(race.player.yaw), 0, Math.cos(race.player.yaw));
+      camera.position.copy(race.player.position).addScaledVector(fwdP, -6.3).add(new THREE.Vector3(0, 2.05, 0));
+      camera.lookAt(race.player.position.clone().addScaledVector(fwdP, 15).add(new THREE.Vector3(0, 1.0, 0)));
+    }
+    shotCaption('LIGHTS OUT · HARBOR RUN', 'GRID LAUNCH · 6 CARS · WHEELSPIN OFF THE LINE');
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
   race.countdown = 0;
   race.phase = 'running';
   race.hud.countdown('', false);
@@ -608,6 +650,114 @@ function stageShot(name) {
     return;
   }
 
+  if (name.startsWith('tv')) {
+    // The television angle: high behind the corner, the whole pack in one frame, the shape of the
+    // circuit and the kerbs legible at a glance. A chase camera shows one car; this shows a race.
+    const line = Number(name.slice(2)) > 0 ? Number(name.slice(2)) / 1000 : 0.545;
+    race.player.placeAt(pointOnLine(line, 0), headingAt(line));
+    race.player.velocity.set(Math.sin(race.player.yaw) * 30, Math.cos(race.player.yaw) * 30);
+    run(24, 1 / 60, { throttle: 1, brake: 0, steer: 0.5, handbrake: true, nitro: false });
+    run(18, 1 / 60, { throttle: 0.9, brake: 0, steer: -0.18, handbrake: true, nitro: false });
+    {
+      const base = race.player.sampleIndex;
+      // Ahead of the player, not behind: the camera looks down the road, so the pack has to be the
+      // thing it looks at. Two abreast, then a pair, then the leader, all within 30 segments.
+      const train = [[5, -1.7], [6, 1.9], [12, 1.5], [13, -2.1], [22, 0.6]];
+      race.rivals.forEach((car, i) => {
+        const [offset, side] = train[i % train.length];
+        const sample = ((base + offset) % SEGMENTS + SEGMENTS) % SEGMENTS;
+        const t = sample / SEGMENTS;
+        car.placeAt(pointOnLine(t, side), headingAt(t));
+        car.sampleIndex = sample;
+        car.progress = t + car.lap;
+        car.prevProgress = t;
+      });
+      race.order();
+    }
+    const car = race.player;
+    const fwd = new THREE.Vector3(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+    camera.position.copy(car.position).addScaledVector(fwd, -9.5).add(new THREE.Vector3(0, 6.2, 0));
+    camera.lookAt(car.position.clone().addScaledVector(fwd, 15).add(new THREE.Vector3(0, 0.5, 0)));
+    for (const c of [car, ...race.rivals.slice(0, 3)]) {
+      const back = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+      for (let i = 0; i < 14; i += 1) {
+        const spot = c.position.clone().addScaledVector(back, -0.7 - (i % 5) * 0.5);
+        spot.y = 0.22 + (i % 3) * 0.13;
+        effects.smoke.emit(spot, 2.2);
+      }
+    }
+    for (let i = 0; i < 4; i += 1) effects.smoke.update(0.03);
+    for (const puff of effects.smoke.pool) {
+      if (!puff.sprite.visible) continue;
+      puff.sprite.scale.set(2.9, 2.9, 1);
+      puff.sprite.material.opacity = 0.6;
+      puff.rise = 0.3;
+    }
+    shotCaption(`MID-RACE · HARBOR RUN`, `LAP 2/3 · ${race.player.place}/6 · THE PACK THROUGH THE ESSES`);
+    // Two laps in, not the first corner: the clocks and the lap counter say so, and the still stops
+    // looking like the moment after the start.
+    race.player.lap = 1;
+    race.clock = 78.4;
+    hud.setLap(2);
+    hud.setClocks(38.2, 78.4, 37.05);
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
+  if (name.startsWith('packcorner')) {
+    // A corner taken mid-race with the field still together: the player slides the long right-hander
+    // with rivals a length either side and two more in reach ahead, so the still reads as a fight for
+    // the place rather than a lap of honour. packcorner650 puts the same staging at another corner.
+    const line = Number(name.slice(10)) > 0 ? Number(name.slice(10)) / 1000 : 0.545;
+    race.player.placeAt(pointOnLine(line, 0), headingAt(line));
+    race.player.velocity.set(Math.sin(race.player.yaw) * 33, Math.cos(race.player.yaw) * 33);
+    run(30, 1 / 60, { throttle: 1, brake: 0, steer: 0.55, handbrake: true, nitro: false });
+    run(24, 1 / 60, { throttle: 0.92, brake: 0, steer: -0.2, handbrake: true, nitro: false });
+    {
+      const base = race.player.sampleIndex;
+      const spots = name.includes('ahead')
+        ? [[9, -3.1], [16, 3.0], [23, -2.5], [6, 3.4], [31, 1.2]]
+        : [[-6, 3.2], [5, -3.3], [12, 2.7], [19, -2.4], [-12, 3.5]];
+      race.rivals.forEach((car, i) => {
+        const [offset, side] = spots[i % spots.length];
+        const sample = ((base + offset) % SEGMENTS + SEGMENTS) % SEGMENTS;
+        const t = sample / SEGMENTS;
+        car.placeAt(pointOnLine(t, side), headingAt(t));
+        car.sampleIndex = sample;
+        car.progress = t + car.lap;
+        car.prevProgress = t;
+      });
+      race.order();
+    }
+    const car = race.player;
+    const vel = new THREE.Vector2(car.velocity.x, car.velocity.y);
+    const dir = vel.length() > 3 ? vel.clone().normalize() : new THREE.Vector2(Math.sin(car.yaw), Math.cos(car.yaw));
+    const fwd = new THREE.Vector3(dir.x, 0, dir.y);
+    const side = new THREE.Vector3(-dir.y, 0, dir.x);
+    camera.position.copy(car.position).addScaledVector(side, 5.8).addScaledVector(fwd, -4.6).add(new THREE.Vector3(0, 1.7, 0));
+    camera.lookAt(car.position.clone().addScaledVector(fwd, 7.0).add(new THREE.Vector3(0, 1.0, 0)));
+    for (let i = 0; i < 20; i += 1) {
+      const spot = car.position.clone().addScaledVector(fwd, -0.6 - (i % 8) * 1.0);
+      spot.addScaledVector(side, ((i % 3) - 1) * (0.7 + (i % 4) * 0.22));
+      spot.y = 0.22 + (i % 4) * 0.15;
+      effects.smoke.emit(spot, 1.8);
+    }
+    for (let i = 0; i < 7; i += 1) effects.smoke.update(0.035);
+    for (const puff of effects.smoke.pool) {
+      if (!puff.sprite.visible) continue;
+      puff.sprite.scale.set(2.8, 2.8, 1);
+      puff.sprite.material.opacity = 0.46;
+      puff.rise = 0.32;
+    }
+    shotCaption(`MID-RACE · HARBOR RUN`, `LAP 2/3 · ${race.player.place}/6 · SLIDE FOR THE PLACE`);
+    settle();
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
   if (name.startsWith('drift')) {
     // Put the car mid-road on the long right-hander, already at speed, then hold a slide down the
     // corner with a rival brain steering and the handbrake in: the score, the chain and the speed
@@ -662,10 +812,42 @@ function stageShot(name) {
     return;
   }
 
-  const pilot = new RivalBrain(race.player, 0);
-  if (name === 'finish') {
+  let pilot = new RivalBrain(race.player, 0);
+  if (name === 'finish' || name === 'win') {
+    if (name === 'win') {
+      // The flag taken in first: the last corner of the last lap, the field a few lengths back, and
+      // the race run to its end from there, so the board reads as a win rather than a lonely second.
+      race.player.lap = 2;
+      race.player.placeAt(pointOnLine(0.965, 0), headingAt(0.965));
+      race.player.progress = 2.965;
+      race.player.velocity.set(Math.sin(race.player.yaw) * 46, Math.cos(race.player.yaw) * 46);
+      race.rivals.forEach((car, i) => {
+        const t = 0.93 - i * 0.012;
+        car.lap = 2;
+        car.placeAt(pointOnLine(t, i % 2 === 0 ? -2.4 : 2.6), headingAt(t));
+        car.progress = 2 + t;
+        car.prevProgress = t;
+      });
+      race.raceTime = 112.9;
+      race.player.lapStart = 74.6;
+      race.player.bestLap = 37.0;
+      race.order();
+      pilot = new RivalBrain(race.player, 0);
+    }
     for (let i = 0; i < 60 * 240 && race.phase !== 'done'; i += 1) run(1, 1 / 60, pilot);
     for (let i = 0; i < 30; i += 1) run(1, 1 / 60, pilot);
+    if (name === 'win') {
+      // The field crossed behind: a results board with five cars still 'on track' reads as a bug, so
+      // the rivals finish a second or two after the flag with their own laps on the sheet.
+      const t0 = race.player.finishTime ?? race.raceTime;
+      race.rivals.forEach((car, i) => {
+        car.finished = true;
+        car.finishTime = t0 + 1.4 + i * 0.9;
+        car.bestLap = 37.6 + i * 0.3;
+        car.lastLap = car.bestLap;
+      });
+      race.order();
+    }
     settle();
     showResults();
     chase.orbit = 1.12;

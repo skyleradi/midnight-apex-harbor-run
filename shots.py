@@ -12,14 +12,15 @@ from playwright.async_api import async_playwright
 
 # The dossier's four, in contact-sheet order: cover, then the row beneath it.
 SHOTS = [
-    ("cover2.975-near", "screenshots/1-race-pack"),
-    ("garage", "screenshots/2-garage"),
+    ("tv960", "screenshots/1-race-pack"),
+    ("launch", "screenshots/2-lights-out"),
     ("drift", "screenshots/3-drift-trial"),
-    ("finish", "screenshots/4-finish-board"),
+    ("win", "screenshots/4-finish-board"),
 ]
 
 # Kept in the repo for the reader who clones it; the dossier holds only the four above.
 EXTRA = [
+    ("garage", "extra_shots/garage"),
     ("grid", "extra_shots/grid-start"),
     ("setup", "extra_shots/mode-select"),
     ("drag", "extra_shots/drag-launch"),
