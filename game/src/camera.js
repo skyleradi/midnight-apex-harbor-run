@@ -41,8 +41,8 @@ export class ChaseCamera {
       const velocity = new THREE.Vector3(car.velocity.x, 0, car.velocity.y).normalize();
       heading = forward.clone().lerp(velocity, Math.min(0.55, speed / 90)).normalize();
     }
-    const distance = 6.6 + speed * 0.055;
-    const height = 2.25 + speed * 0.008;
+    const distance = 8.8 + speed * 0.058;
+    const height = 3.4 + speed * 0.012;
     const desired = car.position.clone()
       .addScaledVector(heading, -distance)
       .addScaledVector(new THREE.Vector3(Math.cos(car.yaw), 0, -Math.sin(car.yaw)), -car.slip * 0.055)

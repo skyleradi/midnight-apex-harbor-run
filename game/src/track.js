@@ -276,6 +276,60 @@ export function buildTrack() {
   gantry.rotation.y = angle;
   group.add(gantry);
 
+  // Dock lamps: a mast every twenty samples with a long arm over the tarmac. The head is a hot
+  // little box and the pool beneath it is a painted disc — cheap, and it is what actually lets you
+  // read the next corner at night.
+  const poolArt = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const rad = g.createRadialGradient(64, 64, 3, 64, 64, 64);
+    rad.addColorStop(0, 'rgba(255,222,178,0.62)');
+    rad.addColorStop(0.42, 'rgba(255,190,130,0.24)');
+    rad.addColorStop(1, 'rgba(255,170,96,0)');
+    g.fillStyle = rad; g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const poolMaterial = new THREE.MeshBasicMaterial({
+    map: poolArt, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, toneMapped: false,
+  });
+  const mastMaterial = new THREE.MeshStandardMaterial({ color: 0x2c3542, roughness: 0.5, metalness: 0.6 });
+  const headMaterial = new THREE.MeshBasicMaterial({ color: 0xffe3bd, toneMapped: false });
+  const mastGeometry = new THREE.BoxGeometry(0.34, 8.6, 0.34);
+  const armGeometry = new THREE.BoxGeometry(0.22, 0.22, ROAD_WIDTH * 0.62);
+  const lampHeadGeometry = new THREE.BoxGeometry(0.7, 0.26, 2.4);
+  const poolGeometry = new THREE.PlaneGeometry(30, 30);
+  const lamps = new THREE.Group();
+  lamps.name = 'dock-lamps';
+  let lampIndex = 0;
+  for (let i = 0; i < SEGMENTS; i += 20) {
+    const sample = samples[i];
+    const side = lampIndex % 2 === 0 ? 1 : -1;
+    lampIndex += 1;
+    const foot = sample.point.clone().addScaledVector(sample.left, side * (HALF + KERB + 1.1));
+    const mast = new THREE.Mesh(mastGeometry, mastMaterial);
+    mast.position.copy(foot).setY(4.3);
+    mast.castShadow = true;
+    const arm = new THREE.Mesh(armGeometry, mastMaterial);
+    arm.position.copy(foot).addScaledVector(sample.left, -side * ROAD_WIDTH * 0.31).setY(8.4);
+    arm.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z);
+    const head = new THREE.Mesh(lampHeadGeometry, headMaterial);
+    head.position.copy(foot).addScaledVector(sample.left, -side * ROAD_WIDTH * 0.55).setY(8.3);
+    const pool = new THREE.Mesh(poolGeometry, poolMaterial);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.copy(foot).addScaledVector(sample.left, -side * ROAD_WIDTH * 0.5).setY(0.06);
+    lamps.add(mast, arm, head, pool);
+    if (i % 180 === 0) {
+      const light = new THREE.PointLight(0xffc98a, 55, 70, 2);
+      light.position.copy(head.position).setY(7.6);
+      lamps.add(light);
+    }
+  }
+  group.add(lamps);
+
   group.userData.gantry = gantry;
   group.userData.startAngle = angle;
   return group;

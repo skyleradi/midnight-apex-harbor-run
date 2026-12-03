@@ -74,17 +74,17 @@ export function buildSky(scene, renderer) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = texture;
-  scene.fog = new THREE.FogExp2(0x0a0d1c, 0.0034);
+  scene.fog = new THREE.FogExp2(0x121a26, 0.0011);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(texture).texture;
   scene.environmentIntensity = 0.55;
 
-  scene.add(new THREE.HemisphereLight(0x8fa6ff, 0x1a1020, 0.42));
+  scene.add(new THREE.HemisphereLight(0x8fa6ff, 0x1a1020, 0.95));
 
   // The key light is a cold moon that swings round with the car so its shadow map stays sharp;
   // the fill is the warm sodium glow of the dock bouncing back off the tarmac.
-  const moon = new THREE.DirectionalLight(0xbfd4ff, 1.15);
+  const moon = new THREE.DirectionalLight(0xbfd4ff, 2.0);
   moon.position.set(-60, 90, -40);
   moon.castShadow = true;
   moon.shadow.mapSize.set(2048, 2048);
@@ -99,7 +99,7 @@ export function buildSky(scene, renderer) {
   scene.add(moon);
   scene.add(moon.target);
 
-  const dock = new THREE.DirectionalLight(0xff9a5c, 0.34);
+  const dock = new THREE.DirectionalLight(0xff9a5c, 0.6);
   dock.position.set(120, 40, 90);
   scene.add(dock);
 
