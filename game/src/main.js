@@ -161,6 +161,16 @@ function toGarage() {
 function toTitle() {
   state = 'title';
   stageHero();
+  updateTitleMeta();
+}
+
+/** The title carries the save's record and the mode that Enter will launch. */
+function updateTitleMeta() {
+  const mode = MODES[config.mode];
+  document.getElementById('modename').textContent = mode.title;
+  document.getElementById('recbest').textContent = save.bestLap ? clock(save.bestLap) : '—:——.——';
+  document.getElementById('reccash').textContent = `$${Math.round(save.cash).toLocaleString('en-US')}`;
+  document.getElementById('reccars').textContent = String(save.owned.length);
 }
 
 /** Paint the setup screen's selection from `config`. */
@@ -185,6 +195,7 @@ function selectMode(mode) {
   config.mode = mode;
   stageHero();
   syncSetup();
+  if (state === 'title') updateTitleMeta();
 }
 
 function selectTime(tod) {
@@ -197,9 +208,11 @@ function selectTime(tod) {
 /** Fill the results board from a finished race, pay the credits and close the mission sheet. */
 function showResults() {
   const result = race.results();
+  const prevBest = save.bestLap;
   const completed = settleRace(save, result);
   const board = document.getElementById('board');
   board.classList.toggle('drift', result.mode === 'drift');
+  board.classList.toggle('record', !!(result.bestLap && (!prevBest || result.bestLap < prevBest - 1e-6)));
   document.getElementById('finthead').innerHTML =
     `<tr>${(result.headers ?? ['POS', 'DRIVER', 'CAR', 'BEST LAP', 'TOTAL']).map((h) => `<th>${h}</th>`).join('')}</tr>`;
   document.getElementById('finplace').textContent = result.mode === 'drift'
@@ -208,16 +221,23 @@ function showResults() {
   document.getElementById('finlaps').textContent = result.subtitle;
   document.getElementById('fintime').textContent = clock(result.time);
   document.getElementById('payout').textContent = `+$${result.prize.toLocaleString('en-US')}`;
-  document.getElementById('finrows').innerHTML = result.rows.map((row) => `<tr class="${row.isPlayer ? 'you' : ''}">
+  document.getElementById('finrows').innerHTML = result.rows.map((row) => {
+    const total = row.totalText ?? (row.total ? clock(row.total) : (result.mode === 'drag' ? '—' : '<span class="running">ON TRACK</span>'));
+    const leader = result.rows.find((r) => r.total)?.total ?? null;
+    const gap = row.total && leader && row.total - leader > 0.005
+      ? `<i class="gap">+${(row.total - leader).toFixed(2)}</i>` : '';
+    return `<tr class="${row.isPlayer ? 'you' : ''}">
     <td>${row.place}</td><td>${row.name}</td><td>${row.car}</td>
     <td>${row.bestLapText ?? (row.bestLap ? clock(row.bestLap) : '—')}</td>
-    <td>${row.totalText ?? (row.total ? clock(row.total) : '—')}</td></tr>`).join('');
+    <td>${total}${gap}</td></tr>`;
+  }).join('');
   if (result.mode === 'drift') {
-    document.getElementById('driftscore').textContent = result.score.toLocaleString('en-US');
-    document.getElementById('driftcombo').textContent = `×${result.bestChain.toFixed(1)}`;
-    document.getElementById('drifttop').textContent = `${Math.round(result.topSpeed)} KM/H`;
+    const score = result.score ?? result.driftScore ?? 0;
+    document.getElementById('driftscore').textContent = score.toLocaleString('en-US');
+    document.getElementById('driftcombo').textContent = `×${(result.bestChain ?? 1).toFixed(1)}`;
+    document.getElementById('drifttop').textContent = `${Math.round(result.topSpeed ?? 0)} KM/H`;
     document.getElementById('driftlabel').textContent = result.targetMet ? 'TARGET BEATEN' : 'DRIFT SCORE';
-    document.getElementById('drifttarget').textContent = result.target.toLocaleString('en-US');
+    document.getElementById('drifttarget').textContent = (result.target ?? 14000).toLocaleString('en-US');
   }
   document.getElementById('results').classList.add('on');
   hud.show(false);
@@ -260,8 +280,12 @@ window.addEventListener('keydown', (event) => {
     if (state === 'title') toSetup();
     else if (state === 'garage' || state === 'results') startRace();
   }
+  if (state === 'title' && event.code.startsWith('Digit')) {
+    const index = Number(event.code.slice(5)) - 1;
+    if (ORDER[index]) { selectMode(ORDER[index]); updateTitleMeta(); }
+  }
   if (event.code === 'KeyG' && state !== 'race') toGarage();
-  if (event.code === 'KeyM' && state === 'title') toGarage();
+  if (event.code === 'KeyM' && state === 'title') toSetup();
   if (event.code === 'Escape') { if (state === 'race') { hud.show(false); toTitle(); } else if (state !== 'title') toTitle(); }
   if (event.code === 'KeyR' && state === 'race') startRace();
 });
@@ -274,6 +298,7 @@ document.querySelectorAll('.btn').forEach((button) => {
   button.addEventListener('click', () => {
     if (button.dataset.act === 'race') { if (state === 'title') toSetup(); else startRace(); }
     else if (button.dataset.act === 'start') startRace();
+    else if (button.dataset.act === 'setup') toSetup();
     else if (button.dataset.act === 'back') toTitle();
     else toGarage();
   });
@@ -288,9 +313,18 @@ document.querySelectorAll('#timerow .opt').forEach((button) => {
 let lastDrift = 0;
 let lastNitro = false;
 
-function step(dt) {
+function step(dt, input = null) {
+  if (state === 'results' && race) {
+    // The end screen keeps the car in the shot: a slow orbit around it at the line, so the board
+    // sits over a finished race instead of over a black rectangle.
+    chase.orbit += dt * 0.22;
+    chase.frame(race.player, dt, 8.8, 2.6);
+    effects.smoke.update(dt);
+    hud.update(dt);
+    return;
+  }
   if (state === 'race' && race) {
-    race.update(dt, keys);
+    race.update(dt, keys, input);
     followLights(race.player.position);
     if (race.phase === 'done') showResults();
     chase.chase(race.player, dt, race.player.offRoad);
@@ -346,6 +380,33 @@ function stageShot(name) {
     }
   };
 
+  if (name === 'title') {
+    // The start screen: a hero car parked under the gantry, framed right of the logo so the title,
+    // the mode button and the record line all sit on empty sky instead of on the bonnet.
+    save.cash = 12480;
+    save.bestLap = 61.84;
+    save.owned = ['kestrel', 'ronin', 'mako'];
+    save.missions = {
+      finish: { progress: 3, done: true }, drift: { progress: 2480, done: false },
+      nitro: { progress: 7, done: false }, lap: { progress: 0, done: false },
+      podium: { progress: 2, done: true },
+    };
+    buildFleet();
+    state = 'title';
+    stageHero();
+    updateTitleMeta();
+    chase.orbit = 0.72;
+    for (let i = 0; i < 90; i += 1) chase.frame(fleet.player, 1 / 60, 9.6, 2.7);
+    const fwd = camera.getWorldDirection(new THREE.Vector3());
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const look = fleet.player.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+    camera.position.addScaledVector(right, -3.6);
+    camera.lookAt(look.addScaledVector(right, -3.6));
+    frozen = true;
+    window.__shotReady = true;
+    return;
+  }
+
   if (name === 'garage') {
     save.owned = ['kestrel', 'ronin', 'mako'];
     save.car = 'ronin';
@@ -378,6 +439,13 @@ function stageShot(name) {
     frozen = true;
     window.__shotReady = true;
     return;
+  }
+
+  // The end-screen still shows a tuned car, so the results board has a podium fight in it rather
+  // than a lonely fifth place: engine, tyres and nitro bought up before the green light.
+  if (name === 'finish') {
+    save.upgrades.kestrel = { engine: 3, tyres: 3, nitro: 3, weight: 3 };
+    buildFleet();
   }
 
   startRace();
@@ -441,13 +509,13 @@ function stageShot(name) {
     applyTimeOfDay('dusk', renderer);
     const shut = { throttle: 1, brake: 0, steer: 0, handbrake: false, nitro: false };
     race.player.launchBoost = 1.4;
-    run(58, 1 / 60, shut);
+    run(26, 1 / 60, shut);
     race.treeStage = 3;
     race.applyTree?.();
-    // From the side the gantry banner is edge-on, so the christmas tree between the lanes reads
-    // against the sky instead of hiding behind the QUARTER MILE board.
-    camera.position.set(14.5, 4.4, -22);
-    camera.lookAt(-0.5, 4.6, -4);
+    // Shot from in front of the beam looking back down the strip: the lit green tree stands between
+    // the two lanes with both cars just off the line behind it, so the launch is the subject.
+    camera.position.set(12.6, 3.1, 9.0);
+    camera.lookAt(-0.6, 3.4, -7.0);
     settle();
     frozen = true;
     window.__shotReady = true;
@@ -473,13 +541,21 @@ function stageShot(name) {
     camera.lookAt(car.position.clone().addScaledVector(fwd, 1.6).add(new THREE.Vector3(0, 1.0, 0)));
     // Puffs spread back along the slide and up off the road: clustered sprites stack into one white
     // card, so they need count and a little lift to read as a smoke plume instead of a smudge.
-    for (let i = 0; i < 16; i += 1) {
-      const spot = car.position.clone().addScaledVector(fwd, -1.0 - (i % 8) * 1.15);
-      spot.addScaledVector(side, ((i % 3) - 1) * (1.0 + (i % 5) * 0.22));
-      spot.y = 0.22 + (i % 4) * 0.18;
-      effects.smoke.emit(spot, 1.15);
+    for (let i = 0; i < 26; i += 1) {
+      const spot = car.position.clone().addScaledVector(fwd, -0.6 - (i % 10) * 1.05);
+      spot.addScaledVector(side, ((i % 3) - 1) * (0.8 + (i % 5) * 0.24));
+      spot.y = 0.24 + (i % 5) * 0.16;
+      effects.smoke.emit(spot, 2.0);
     }
-    for (let i = 0; i < 4; i += 1) effects.smoke.update(0.05);
+    for (let i = 0; i < 8; i += 1) effects.smoke.update(0.035);
+    // The still gets a thicker plume than gameplay needs: at 1280 wide the fresh sprites are only
+    // a few pixels each, so they are grown and held at the opacity a photographer would freeze.
+    for (const puff of effects.smoke.pool) {
+      if (!puff.sprite.visible) continue;
+      puff.sprite.scale.set(3.1, 3.1, 1);
+      puff.sprite.material.opacity = 0.5;
+      puff.rise = 0.35;
+    }
     settle();
     frozen = true;
     window.__shotReady = true;
@@ -492,6 +568,8 @@ function stageShot(name) {
     for (let i = 0; i < 30; i += 1) run(1, 1 / 60, pilot);
     settle();
     showResults();
+    chase.orbit = 1.12;
+    for (let i = 0; i < 90; i += 1) chase.frame(race.player, 1 / 60, 8.8, 2.6);
   } else {
     // Drive until the car reaches the sweeping right-hander where the skyline opens up, so the
     // cover frame is a composed corner rather than wherever forty seconds happened to land.
@@ -506,7 +584,12 @@ function stageShot(name) {
   window.__shotReady = true;
 }
 
-window.__apex = { scene, camera, save, config, get race() { return race; }, startRace, toGarage, step, selectMode, selectTime };
+window.__apex = {
+  scene, camera, save, config, get race() { return race; }, startRace, toGarage, step, selectMode, selectTime,
+  // A rival brain for whichever seat the player holds: used by the headless mode sweep to drive a
+  // whole race without a keyboard, and by the ?shot= staging.
+  pilot: () => new RivalBrain(race.player, 0),
+};
 
 const requested = new URLSearchParams(window.location.search).get('shot');
 buildFleet();

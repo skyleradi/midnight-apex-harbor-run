@@ -53,13 +53,19 @@ lamp, so the same circuit reads completely differently at each hour.
 - A drift model where the handbrake breaks the rear loose: slip angle scores points, the chain
   grows while the slide is held, and the tyres refill the nitro bottle.
 - A drag strip with its own christmas tree, launch window, reaction time and 402 m trap.
-- Three laps, live position, lap and best-lap timing, a results table and prize money that funds
-  the next round of upgrades.
+- Three laps, live position, lap and best-lap timing, a results table with each car's gap to the
+  winner and a personal-best badge, and prize money that funds the next round of upgrades.
+- A title screen that carries the saved record and launches the selected mode, five modes to pick
+  from (circuit, sprint, time attack, drift, drag) and four times of day.
 - Missions, tyre smoke, skid marks, speed streaks and a small WebAudio engine note.
 
 `game/` holds the whole game: `index.html`, one ES module under `game/src` and a vendored three.js
-build under `game/vendor`. `screenshots/` holds the four shots the dossier carries, the first by
-name as the cover.
+build under `game/vendor`. `screenshots/` holds the six shots the dossier carries — title, mode
+select, race, drift, drag launch and the finish board — the first by name as the cover.
+
+`verify_modes.py` drives all five modes headlessly with a rival brain in the player's seat and
+reports laps, lap times, finishing place, drift score and any console error, so the mode list is a
+measurement rather than a claim. `shots.py` re-renders the screenshots from staged game states.
 
 ## Licence
 

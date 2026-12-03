@@ -288,6 +288,7 @@ export class Car {
     this.spec = spec;
     this.isPlayer = isPlayer;
     this.name = spec.driver ?? spec.name;
+    this.carName = spec.car ?? spec.name;
     this.style = spec.style ?? 'coupe';
     this.mesh = buildCar(spec);
     // The player's lamps actually light the road: two spots that ride with the car, so the tarmac

@@ -24,11 +24,11 @@ export const CARS = [
 
 /** The five rivals, each a name, a silhouette and a colour the minimap can tell apart. */
 export const RIVALS = [
-  { name: 'VEX', style: 'muscle', colour: 0x8a4bff, accent: 0xc7a8ff, dotColour: '#8a4bff', stats: { topSpeed: 55, accel: 12.6, grip: 8.6 } },
-  { name: 'JUNO', style: 'hatch', colour: 0xffa02e, accent: 0xffd49a, dotColour: '#ffa02e', stats: { topSpeed: 51, accel: 14.4, grip: 9.6 } },
-  { name: 'RAZOR', style: 'coupe', colour: 0x3d7bff, accent: 0xa8c4ff, dotColour: '#3d7bff', stats: { topSpeed: 54, accel: 13.2, grip: 9.4 } },
-  { name: 'NIKA', style: 'hatch', colour: 0xff4fa8, accent: 0xffb3d8, dotColour: '#ff4fa8', stats: { topSpeed: 50, accel: 14.8, grip: 10.0 } },
-  { name: 'SABLE', style: 'muscle', colour: 0x9aa6b4, accent: 0xdfe7ef, dotColour: '#9aa6b4', stats: { topSpeed: 56, accel: 12.4, grip: 8.4 } },
+  { name: 'VEX', car: 'TEMPEST', style: 'muscle', colour: 0x8a4bff, accent: 0xc7a8ff, dotColour: '#8a4bff', stats: { topSpeed: 55, accel: 12.6, grip: 8.6 } },
+  { name: 'JUNO', car: 'COMET', style: 'hatch', colour: 0xffa02e, accent: 0xffd49a, dotColour: '#ffa02e', stats: { topSpeed: 51, accel: 14.4, grip: 9.6 } },
+  { name: 'RAZOR', car: 'DAGGER', style: 'coupe', colour: 0x3d7bff, accent: 0xa8c4ff, dotColour: '#3d7bff', stats: { topSpeed: 54, accel: 13.2, grip: 9.4 } },
+  { name: 'NIKA', car: 'HALCYON', style: 'hatch', colour: 0xff4fa8, accent: 0xffb3d8, dotColour: '#ff4fa8', stats: { topSpeed: 50, accel: 14.8, grip: 10.0 } },
+  { name: 'SABLE', car: 'SHRIKE', style: 'muscle', colour: 0x9aa6b4, accent: 0xdfe7ef, dotColour: '#9aa6b4', stats: { topSpeed: 56, accel: 12.4, grip: 8.4 } },
 ];
 
 export const UPGRADES = [

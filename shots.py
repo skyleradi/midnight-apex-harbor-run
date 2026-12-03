@@ -9,10 +9,12 @@ import sys
 from playwright.async_api import async_playwright
 
 SHOTS = [
-    ("pack", "1-pack"),
-    ("gate", "2-start-gate"),
-    ("drift", "3-drift-trial"),
-    ("drag", "4-drag-strip"),
+    ("title", "1-title"),
+    ("setup", "2-modes"),
+    ("pack", "3-race-pack"),
+    ("drift", "4-drift-trial"),
+    ("drag", "5-drag-strip"),
+    ("finish", "6-finish-board"),
 ]
 BASE = "http://127.0.0.1:8099/index.html"
 

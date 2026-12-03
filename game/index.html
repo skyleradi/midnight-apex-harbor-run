@@ -115,6 +115,12 @@
   .btn:hover { border-color: var(--neon); box-shadow: 0 0 22px rgba(53,240,255,.35); color: #fff; }
   .btn kbd { color: var(--neon); font-family: inherit; margin-right: 8px; }
   #foot { margin-top: 26px; font-size: 11px; letter-spacing: .2em; color: #557a8d; }
+  #record { margin-top: 10px; font-size: 11.5px; letter-spacing: .22em; color: #86b7ca; }
+  #record b { color: var(--amber); letter-spacing: .1em; }
+  #record i { font-style: normal; color: var(--neon); letter-spacing: .1em; }
+  #press { margin-top: 30px; font-size: 12px; letter-spacing: .42em; color: #cfeaf6; opacity: .9; }
+  #press b { color: var(--amber); animation: cue 1.6s ease-in-out infinite; }
+  @keyframes cue { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
 
   /* ---------- setup ---------- */
   #setup { position: fixed; inset: 0; display: none; flex-direction: column; justify-content: center;
@@ -172,7 +178,7 @@
 
   /* ---------- results ---------- */
   #results { position: fixed; inset: 0; display: none; place-items: center;
-    background: radial-gradient(ellipse at 50% 45%, rgba(4,10,18,.55), rgba(2,4,9,.92)); pointer-events: auto; }
+    background: radial-gradient(ellipse at 50% 45%, rgba(4,10,18,.28), rgba(2,4,9,.74)); pointer-events: auto; }
   #results.on { display: grid; }
   #board { width: min(760px, 86vw); border: 1px solid var(--line); background: rgba(6,14,24,.9); padding: 26px 30px; }
   #board h1 { margin: 0; font-size: 44px; letter-spacing: .06em; font-weight: 800; }
@@ -185,6 +191,14 @@
   tr.you td { color: var(--neon); }
   #board .hint { margin-top: 20px; font-size: 11px; letter-spacing: .24em; color: #6f95a8; }
   #payout { float: right; font-size: 13px; color: var(--amber); letter-spacing: .14em; }
+  #finbadge { display: none; margin-top: 12px; font-size: 12.5px; letter-spacing: .34em; color: var(--amber);
+    border-left: 4px solid var(--amber); padding: 8px 0 8px 12px; background: linear-gradient(90deg, rgba(34,22,2,.95), transparent);
+    text-shadow: 0 0 18px rgba(255,179,64,.55); }
+  .gap { font-style: normal; color: #6f95a8; font-size: 11px; margin-left: 7px; letter-spacing: .04em; }
+  tr.you .gap { color: var(--amber); }
+  .running { font-size: 10px; letter-spacing: .22em; color: #557a8d; }
+  #board.record #finbadge { display: block; }
+  #board.record h1 span { color: var(--neon); text-shadow: 0 0 24px rgba(53,240,255,.7); }
   #driftsum { display: none; margin-top: 18px; }
   #board.drift #driftsum { display: block; }
   #board.drift table, #board.drift .hint { display: none; }
@@ -238,8 +252,10 @@
   <div id="menu">
     <div class="btn" data-act="race"><kbd>ENTER</kbd>RACE</div>
     <div class="btn" data-act="garage"><kbd>G</kbd>GARAGE</div>
-    <div class="btn" data-act="race"><kbd>1-5</kbd>MODES</div>
+    <div class="btn" data-act="setup"><kbd>M</kbd><span id="modename">CIRCUIT</span></div>
   </div>
+  <div id="record">BEST LAP <b id="recbest">—:——.——</b> · <i id="reccash">$0</i> CREDITS · <span id="reccars">1</span> / 6 CARS</div>
+  <div id="press">PRESS <b>ENTER</b> TO RACE · 1-5 MODE · ARROWS DRIVE</div>
   <div id="foot">5 MODES · 4 TIMES OF DAY · 6 CARS · ARROWS · SPACE DRIFTS · SHIFT NITRO</div>
 </div>
 
@@ -282,6 +298,7 @@
 <div id="results">
   <div id="board">
     <h1>FINISH <span id="finplace">P1</span></h1>
+    <div id="finbadge">NEW PERSONAL BEST</div>
     <div class="sub"><span id="finlaps">3 LAPS</span> · <span id="fintime">0:00.00</span><span id="payout">+$0</span></div>
     <table><thead id="finthead"><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>BEST LAP</th><th>TOTAL</th></tr></thead>
     <tbody id="finrows"></tbody></table>

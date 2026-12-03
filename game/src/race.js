@@ -59,12 +59,15 @@ export class Race {
 
     this.field.forEach((car) => {
       car.lap = 0;
+      car.lapStart = 0;
       car.finished = false;
       car.finishTime = 0;
       car.bestLap = null;
       car.lastLap = null;
       car.nitro = 100;
       car.prevProgress = 0;
+      car.progress = 0;
+      car.sampleIndex = 0;
       car.draft = 0;
       car.launchBoost = 0;
       car.bog = 0;
@@ -219,9 +222,13 @@ export class Race {
       const lapTime = this.raceTime - (car.lapStart ?? 0);
       car.lap += 1;
       car.lapStart = this.raceTime;
-      car.lastLap = lapTime;
-      if (car.bestLap === null || lapTime < car.bestLap) car.bestLap = lapTime;
-      if (isPlayer) this.onPlayerLap(lapTime);
+      // A crossing in the first second is the grid rolling over the line, not a lap: it must not
+      // become a best lap (or, in sprint, the whole race).
+      if (lapTime > 1.0) {
+        car.lastLap = lapTime;
+        if (car.bestLap === null || lapTime < car.bestLap) car.bestLap = lapTime;
+        if (isPlayer) this.onPlayerLap(lapTime);
+      }
     }
     car.prevProgress = progress;
     car.progress = progress + car.lap;
@@ -505,12 +512,12 @@ export class Race {
         subtitle: `${(this.playerEt ?? this.raceTime).toFixed(2)}s · ${Math.round(this.trap)} KM/H TRAP`,
         rows: [
           {
-            place: won ? 1 : 2, name: player.name, car: player.spec.name, isPlayer: true,
+            place: won ? 1 : 2, name: player.name, car: player.carName, isPlayer: true,
             bestLapText: reaction === null ? '—' : `${reaction.toFixed(3)}s`,
             totalText: this.playerEt === null ? '—' : `${this.playerEt.toFixed(2)}s`,
           },
           {
-            place: won ? 2 : 1, name: rival.name, car: rival.spec.name, isPlayer: false,
+            place: won ? 2 : 1, name: rival.name, car: rival.carName, isPlayer: false,
             bestLapText: '—', totalText: this.rivalEt === null ? '—' : `${this.rivalEt.toFixed(2)}s`,
           },
         ],
@@ -559,7 +566,7 @@ export class Race {
       rows: ranked.map((car, index) => ({
         place: index + 1,
         name: car.name,
-        car: car.spec.name,
+        car: car.carName,
         bestLap: car.bestLap,
         total: car.finished ? car.finishTime : null,
         isPlayer: car === this.player,
